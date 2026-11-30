@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,7 +12,6 @@ import {
   useCreateBranchAssignment,
   useUpdateBranchAssignment,
   useDeleteBranchAssignment,
-  useUpdateAdminBranch,
   useListBranchAudit,
   getGetAdminBranchQueryKey,
   getListAdminProductsQueryKey,
@@ -30,9 +29,6 @@ import {
 import { ProductStockSheet } from "@/components/admin/product-stock-sheet";
 import { ProductQuickEdit } from "@/pages/admin/product-quick-edit";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { formatOrderTime, formatPriceMx, ORDER_STATUS_LABELS } from "@/lib/order-status";
 import { cn } from "@/lib/utils";
@@ -44,9 +40,7 @@ const TAB = {
   pedidos: "pedidos",
   productos: "productos",
   alertas: "alertas",
-  horarios: "horarios",
   equipo: "equipo",
-  configuracion: "configuracion",
 } as const;
 
 const BRANCH_STATUS_LABEL: Record<string, string> = {
@@ -196,12 +190,21 @@ export default function AdminBranchDetail() {
   const createAssign = useCreateBranchAssignment();
   const updateAssign = useUpdateBranchAssignment();
   const deleteAssign = useDeleteBranchAssignment();
-  const updateBranch = useUpdateAdminBranch();
   const qc = useQueryClient();
   const { toast } = useToast();
   const search = useSearch();
   const [, setLocation] = useLocation();
   const tab = branchTabFromSearch(search);
+  const legacyTab = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("tab");
+  useEffect(() => {
+    // Horarios y Configuración ahora viven dentro de Ficha; redirige los enlaces antiguos.
+    if (legacyTab === "horarios" || legacyTab === "configuracion") {
+      setLocation(
+        branchWorkspaceHref(branchId, "ficha", legacyTab === "horarios" ? "horarios" : "operacion"),
+        { replace: true },
+      );
+    }
+  }, [legacyTab, branchId]);
   const pedidosVista = branchPedidosVistaFromSearch(search);
   const [assignUserId, setAssignUserId] = useState("");
   const [assignRole, setAssignRole] = useState<"branch_manager" | "staff" | "operations">("staff");
@@ -254,6 +257,36 @@ export default function AdminBranchDetail() {
     await qc.invalidateQueries({ queryKey: getListAdminProductsQueryKey() });
   }
 
+  async function dismissAlert(alertId: number) {
+    try {
+      const res = await fetch(`/api/admin/inventory/alerts/${alertId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: "DISMISSED", resolutionNote: "Apagada desde sucursal" }),
+      });
+      if (!res.ok) throw new Error("dismiss_failed");
+      await refresh();
+      toast({ title: "Alerta apagada" });
+    } catch {
+      toast({ title: "No se pudo apagar la alerta", variant: "destructive" });
+    }
+  }
+
+  async function deleteAlert(alertId: number) {
+    try {
+      const res = await fetch(`/api/admin/inventory/alerts/${alertId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("delete_failed");
+      await refresh();
+      toast({ title: "Alerta eliminada" });
+    } catch {
+      toast({ title: "No se pudo quitar la alerta", variant: "destructive" });
+    }
+  }
+
   async function adjustStock(row: any, quantity: number) {
     const productId = row.product?.id;
     if (!Number.isInteger(productId) || quantity < 0 || updateInventory.isPending) return;
@@ -270,16 +303,6 @@ export default function AdminBranchDetail() {
       await refresh();
     } catch {
       toast({ title: "No se pudo actualizar el stock", variant: "destructive" });
-    }
-  }
-
-  async function saveConfig(patch: Record<string, unknown>) {
-    try {
-      await updateBranch.mutateAsync({ id: branchId, data: patch as any });
-      toast({ title: "Configuración guardada" });
-      await refresh();
-    } catch (err: any) {
-      toast({ title: "No se pudo guardar", description: sanitizeErrorCopy(err, "Inténtalo de nuevo."), variant: "notice" });
     }
   }
 
@@ -393,6 +416,7 @@ export default function AdminBranchDetail() {
             />
 
             {tab === TAB.resumen && (
+              <>
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-3">
                   <h2 className="font-semibold">Próximos pedidos</h2>
@@ -434,6 +458,20 @@ export default function AdminBranchDetail() {
                   </div>
                 </div>
               </div>
+              <div className="mt-8">
+                  <section className="space-y-3">
+                    <h2 className="font-semibold">Auditoría reciente</h2>
+                    <DataTable
+                      columns={["Acción", "Fecha"]}
+                      empty="Sin eventos de auditoría."
+                      rows={(audit.data || []).slice(0, 15).map((row: any) => [
+                        row.action,
+                        row.createdAt ? new Date(row.createdAt).toLocaleString("es-MX") : "—",
+                      ])}
+                    />
+                  </section>
+              </div>
+              </>
             )}
 
             {tab === TAB.pedidos && (
@@ -507,19 +545,48 @@ export default function AdminBranchDetail() {
 
             {tab === TAB.alertas && (
               <DataTable
-                columns={["Producto", "Estado", "Stock", "Fecha"]}
+                columns={["Producto", "Estado", "Stock", "Fecha", "Acciones"]}
                 empty="No hay alertas abiertas."
                 emptyAction={
                   <Button variant="outline" size="sm" asChild>
                     <Link href={`/admin/alertas?branchId=${branchId}`}>Ver módulo de alertas</Link>
                   </Button>
                 }
-                rows={(Array.isArray(data.alerts) ? data.alerts : []).map((row: any) => [
-                  row.product?.name || "—",
-                  row.alert?.state || row.alert?.type || "—",
-                  row.alert?.stock ?? "—",
-                  row.alert?.createdAt ? new Date(row.alert.createdAt).toLocaleString("es-MX") : "—",
-                ])}
+                rows={(Array.isArray(data.alerts) ? data.alerts : []).map((row: any) => {
+                  const alertId = row.alert?.id as number | undefined;
+                  const status = row.alert?.status as string | undefined;
+                  const isOpen = status === "OPEN" || status === "IN_PROGRESS";
+                  return [
+                    row.product?.name || "—",
+                    row.alert?.state || row.alert?.type || status || "—",
+                    row.alert?.stock ?? "—",
+                    row.alert?.createdAt ? new Date(row.alert.createdAt).toLocaleString("es-MX") : "—",
+                    alertId ? (
+                      <div key={`actions-${alertId}`} className="flex flex-wrap gap-1">
+                        {isOpen ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 rounded-none px-2 text-xs"
+                            onClick={() => dismissAlert(alertId)}
+                          >
+                            Apagar
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 rounded-none px-2 text-xs text-destructive hover:text-destructive"
+                          onClick={() => deleteAlert(alertId)}
+                        >
+                          Quitar
+                        </Button>
+                      </div>
+                    ) : (
+                      "—"
+                    ),
+                  ];
+                })}
               />
             )}
 
@@ -657,44 +724,6 @@ export default function AdminBranchDetail() {
               </div>
             )}
 
-            {tab === TAB.horarios && (
-              <div className="space-y-6">
-                <div>
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h2 className="font-semibold">Horario semanal</h2>
-                    <Button variant="outline" size="sm" className="rounded-none" asChild>
-                      <Link href={branchWorkspaceHref(branchId, "ficha", "horarios")}>Editar horarios</Link>
-                    </Button>
-                  </div>
-                  <DataTable
-                    columns={["Día", "Horario"]}
-                    empty="No hay horarios configurados."
-                    emptyAction={
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={branchWorkspaceHref(branchId, "ficha", "horarios")}>Editar horarios</Link>
-                      </Button>
-                    }
-                    rows={(branch.hours || []).map((h: any) => [
-                      h.label || h.day,
-                      h.closed ? "Cerrado" : `${h.open} — ${h.close}`,
-                    ])}
-                  />
-                </div>
-                <div>
-                  <h2 className="font-semibold mb-3">Días especiales</h2>
-                  <DataTable
-                    columns={["Fecha", "Label", "Horario"]}
-                    empty="No hay días especiales."
-                    rows={((data as any).specialHours || []).map((h: any) => [
-                      h.date,
-                      h.label || "—",
-                      h.closed ? "Cerrado" : `${h.openTime || ""} — ${h.closeTime || ""}`,
-                    ])}
-                  />
-                </div>
-              </div>
-            )}
-
             {tab === TAB.equipo && (
               <div className="space-y-6">
                 <div className="rounded-lg border p-4 space-y-3">
@@ -787,167 +816,6 @@ export default function AdminBranchDetail() {
               </div>
             )}
 
-            {tab === TAB.configuracion && (
-              <div className="space-y-8 max-w-2xl">
-                <section className="space-y-3">
-                  <h2 className="font-semibold">Métodos de recolección y entrega</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Enciende o apaga lo que esta sucursal ofrece al cliente.
-                  </p>
-                  <div className="flex flex-col gap-4 rounded-none border border-border p-4 text-sm">
-                    <label className="flex items-center justify-between gap-4">
-                      <span>
-                        <span className="font-medium">Recolección (pickup)</span>
-                        <span className="mt-0.5 block text-muted-foreground">Cliente puede recoger en sucursal</span>
-                      </span>
-                      <Switch
-                        checked={!!branch.pickupAvailable}
-                        onCheckedChange={(v) => void saveConfig({ pickupAvailable: v })}
-                      />
-                    </label>
-                    <label className="flex items-center justify-between gap-4 border-t border-border pt-4">
-                      <span>
-                        <span className="font-medium">Entrega a domicilio</span>
-                        <span className="mt-0.5 block text-muted-foreground">Cliente puede pedir envío</span>
-                      </span>
-                      <Switch
-                        checked={!!branch.deliveryAvailable}
-                        onCheckedChange={(v) => void saveConfig({ deliveryAvailable: v })}
-                      />
-                    </label>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <label className="text-sm">
-                      Prep. (min)
-                      <Input
-                        type="number"
-                        defaultValue={branch.preparationTimeMinutes}
-                        onBlur={(e) => void saveConfig({ preparationTimeMinutes: Number(e.target.value) })}
-                      />
-                    </label>
-                    <label className="text-sm">
-                      Slot interval
-                      <Input
-                        type="number"
-                        defaultValue={(branch as any).pickupSlotIntervalMinutes}
-                        onBlur={(e) => void saveConfig({ pickupSlotIntervalMinutes: Number(e.target.value) })}
-                      />
-                    </label>
-                    <label className="text-sm">
-                      Capacidad slot
-                      <Input
-                        type="number"
-                        defaultValue={(branch as any).pickupSlotCapacity}
-                        onBlur={(e) => void saveConfig({ pickupSlotCapacity: Number(e.target.value) })}
-                      />
-                    </label>
-                    <label className="text-sm">
-                      Fee delivery
-                      <Input
-                        type="number"
-                        defaultValue={(branch as any).deliveryFee}
-                        onBlur={(e) => void saveConfig({ deliveryFee: Number(e.target.value) })}
-                      />
-                    </label>
-                  </div>
-                </section>
-
-                <section className="space-y-3">
-                  <h2 className="font-semibold">Notificaciones</h2>
-                  <p className="text-xs text-muted-foreground">Canales</p>
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={!!data.notificationSettings?.inApp}
-                        onCheckedChange={(v) =>
-                          void saveConfig({
-                            notificationPreferences: { ...data.notificationSettings, inApp: !!v },
-                          })
-                        }
-                      />
-                      En el sistema
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={!!data.notificationSettings?.email}
-                        onCheckedChange={(v) =>
-                          void saveConfig({
-                            notificationPreferences: { ...data.notificationSettings, email: !!v },
-                          })
-                        }
-                      />
-                      Email
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={!!(data.notificationSettings as any)?.whatsapp}
-                        onCheckedChange={(v) =>
-                          void saveConfig({
-                            notificationPreferences: {
-                              ...data.notificationSettings,
-                              whatsapp: !!v,
-                            },
-                          })
-                        }
-                      />
-                      WhatsApp (cola)
-                    </label>
-                  </div>
-                  <p className="text-xs text-muted-foreground pt-1">Alertas de inventario</p>
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    {(
-                      [
-                        ["lowStock", "Stock bajo"],
-                        ["criticalStock", "Crítico"],
-                        ["outOfStock", "Agotado"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <label key={key} className="flex items-center gap-2">
-                        <Checkbox
-                          checked={(data.notificationSettings as any)?.[key] !== false}
-                          onCheckedChange={(v) =>
-                            void saveConfig({
-                              notificationPreferences: {
-                                ...data.notificationSettings,
-                                [key]: !!v,
-                              },
-                            })
-                          }
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="space-y-3">
-                  <h2 className="font-semibold">Contacto rápido</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {(data as any).contact?.whatsappUrl && (
-                      <a className="text-primary underline" href={(data as any).contact.whatsappUrl} target="_blank" rel="noreferrer">
-                        Abrir WhatsApp
-                      </a>
-                    )}
-                    {!((data as any).contact?.whatsappUrl) && "Sin WhatsApp configurado."}
-                  </p>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={branchWorkspaceHref(branchId, "ficha", "identidad")}>Editar ficha</Link>
-                  </Button>
-                </section>
-
-                <section className="space-y-3">
-                  <h2 className="font-semibold">Auditoría reciente</h2>
-                  <DataTable
-                    columns={["Acción", "Fecha"]}
-                    empty="Sin eventos de auditoría."
-                    rows={(audit.data || []).slice(0, 15).map((row: any) => [
-                      row.action,
-                      row.createdAt ? new Date(row.createdAt).toLocaleString("es-MX") : "—",
-                    ])}
-                  />
-                </section>
-              </div>
-            )}
           </>
         )}
       </div>

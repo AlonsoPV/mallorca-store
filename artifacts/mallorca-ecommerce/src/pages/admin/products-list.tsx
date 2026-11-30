@@ -368,6 +368,7 @@ export default function AdminProductsList() {
       queryKey: getListAdminProductsQueryKey(productParams),
       refetchInterval: ADMIN_CATALOG_REFRESH_INTERVAL_MS,
       refetchIntervalInBackground: false,
+      refetchOnMount: "always",
       refetchOnWindowFocus: true,
     },
   });

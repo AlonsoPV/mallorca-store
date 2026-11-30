@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ShoppingBag, Menu, X, User, Search, MapPin, ArrowUpRight, Instagram, Phone, Mail, MessageCircle, BriefcaseBusiness, FileText, Globe2, ChevronUp, Info } from "lucide-react";
+import { ShoppingBag, Menu, X, User, Search, MapPin, ArrowUpRight, Instagram, Phone, Mail, BriefcaseBusiness, FileText, Globe2, ChevronUp, MoreVertical, Pointer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart-context";
 import { BranchSelector } from "@/components/branch-selector";
@@ -53,6 +53,14 @@ function cacheHasProduct(data: unknown, productIds: Set<number>): boolean {
     return true;
   }
   return Object.values(value).some((item) => cacheHasProduct(item, productIds));
+}
+
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.32-1.66a11.86 11.86 0 0 0 5.74 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42Zm-8.46 18.3h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.84 9.84 0 0 1-1.51-5.23c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.87-9.9 9.87Zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />
+    </svg>
+  );
 }
 
 export function StoreLayout({ children }: { children: ReactNode }) {
@@ -424,44 +432,67 @@ export function StoreLayout({ children }: { children: ReactNode }) {
 
       <footer className="mt-auto bg-black text-white">
         <div className="mx-auto max-w-[1180px] px-5 pb-6 pt-10 sm:px-8 md:px-10 md:pt-12">
-          <div className="grid gap-9 sm:grid-cols-2 sm:gap-x-8 md:grid-cols-4 md:gap-x-6 lg:gap-x-8">
-            <div className="flex flex-col items-start gap-5">
-              <Link href="/" aria-label="Pastelería Mallorca" className="inline-flex items-center">
-                <img
-                  src={footerLogo}
-                  alt="Mallorca Pastelería"
-                  className="h-auto w-[128px] max-w-full object-contain"
-                />
-              </Link>
-              <p className="max-w-[16rem] text-[13px] leading-relaxed text-white/55">
-                Pastelería europea hecha cada mañana en la Ciudad de México.
-              </p>
-              <div className="flex items-center gap-2">
-                {[
-                  { href: "https://www.instagram.com/mallorcamx/?hl=es", icon: Instagram, label: "Instagram" },
-                  {
-                    href: "https://www.tripadvisor.com.mx/Restaurant_Review-g150800-d11706469-Reviews-Pasteleria_Mallorca-Mexico_City_Central_Mexico_and_Gulf_Coast.html",
-                    icon: MessageCircle,
-                    label: "Trip Advisor",
-                  },
-                ].map((item) => (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={item.label}
-                    title={item.label}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/70 transition-colors hover:border-[var(--mallorca-red)] hover:bg-[var(--mallorca-red)] hover:text-white"
-                  >
-                    <item.icon className="h-4 w-4" />
-                  </a>
-                ))}
+          <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-12 lg:gap-x-8">
+            <div className="flex min-w-0 flex-col items-start gap-6 lg:col-span-4">
+              <div className="flex w-full items-center justify-between gap-4 sm:justify-start sm:gap-5">
+                <Link href="/" aria-label="Pastelería Mallorca" className="inline-flex shrink-0 items-center">
+                  <img
+                    src={footerLogo}
+                    alt="Mallorca Pastelería"
+                    className="h-auto w-[124px] max-w-full object-contain"
+                  />
+                </Link>
+                <div className="flex items-center gap-2">
+                  {[
+                    { href: "https://www.instagram.com/mallorcamx/?hl=es", icon: Instagram, label: "Instagram" },
+                  ].map((item) => (
+                    <a
+                      key={item.label}
+                      href={item.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={item.label}
+                      title={item.label}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/70 transition-colors hover:border-[var(--mallorca-red)] hover:bg-[var(--mallorca-red)] hover:text-white"
+                    >
+                      <item.icon className="h-4 w-4" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              <div className="w-full space-y-3 border-t border-white/10 pt-5">
+                <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                  Atención a clientes
+                </h2>
+                <ul className="space-y-2.5 text-[13px] text-white/80">
+                  <li>
+                    <a
+                      href="mailto:atencionacliente@pasteleria-mallorca.mx"
+                      className="inline-flex items-start gap-2.5 transition-colors hover:text-[var(--mallorca-red)]"
+                    >
+                      <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/45" />
+                      <span className="min-w-0 break-words">
+                        atencionacliente@<wbr />
+                        pasteleria&#8209;mallorca.mx
+                      </span>
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="tel:+525611102371"
+                      className="inline-flex items-center gap-2.5 transition-colors hover:text-[var(--mallorca-red)]"
+                    >
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                      <span>56 1110 2371</span>
+                    </a>
+                  </li>
+                </ul>
               </div>
             </div>
 
-            <nav aria-label="Enlaces" className="min-w-0">
-              <h2 className="mb-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
+            <nav aria-label="Enlaces" className="min-w-0 lg:col-span-2">
+              <h2 className="mb-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
                 Enlaces
               </h2>
               <ul className="space-y-2.5">
@@ -482,30 +513,30 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                       className="inline-flex items-center gap-2.5 text-[13px] text-white/80 transition-colors hover:text-[var(--mallorca-red)]"
                     >
                       <item.icon className="h-3.5 w-3.5 shrink-0 text-white/45" />
-                      {item.label}
+                      <span>{item.label}</span>
                     </a>
                   </li>
                 ))}
               </ul>
             </nav>
 
-            <div className="min-w-0 sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2 lg:col-span-6">
               <div className="mb-4 flex items-baseline justify-between gap-3">
-                <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
+                <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
                   Sucursales
                 </h2>
                 <Link
                   href="/sucursales"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-white/55 transition-colors hover:text-[var(--mallorca-red)]"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-white/60 transition-colors hover:text-[var(--mallorca-red)]"
                 >
                   Ver todas <ArrowUpRight className="h-3 w-3" />
                 </Link>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 md:gap-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:gap-8">
                 {(footerBranches || []).slice(0, 4).map((branch) => (
                   <div
                     key={branch.id}
-                    className="min-w-0 rounded-lg border border-white/10 bg-white/[0.03] p-4 transition-colors hover:border-white/20"
+                    className="flex min-w-0 flex-col"
                   >
                     <h3 className="text-[14px] font-semibold tracking-tight">
                       <Link
@@ -515,14 +546,14 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                         {branch.name.replace(/^Mallorca\s+/i, "")}
                       </Link>
                     </h3>
-                    <div className="mt-2.5 space-y-1.5 text-[12px] leading-snug text-white/65">
+                    <div className="mt-2.5 space-y-2 text-[12px] leading-snug text-white/65">
                       <a
                         href={branch.mapsUrl || `/sucursales/${branch.slug}`}
                         target={branch.mapsUrl ? "_blank" : undefined}
                         rel={branch.mapsUrl ? "noreferrer" : undefined}
                         className="flex items-start gap-2 transition-colors hover:text-[var(--mallorca-red)]"
                       >
-                        <MapPin className="mt-0.5 h-3 w-3 shrink-0 opacity-60" />
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" />
                         <span className="line-clamp-2">{branch.address}</span>
                       </a>
                       {branch.phone && (
@@ -530,7 +561,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                           href={`tel:${branch.phone}`}
                           className="flex items-center gap-2 transition-colors hover:text-[var(--mallorca-red)]"
                         >
-                          <Phone className="h-3 w-3 shrink-0 opacity-60" />
+                          <Phone className="h-3.5 w-3.5 shrink-0 opacity-60" />
                           <span>{branch.phone}</span>
                         </a>
                       )}
@@ -539,7 +570,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                           href={`mailto:${branch.email}`}
                           className="flex min-w-0 items-start gap-2 transition-colors hover:text-[var(--mallorca-red)]"
                         >
-                          <Mail className="mt-0.5 h-3 w-3 shrink-0 opacity-60" />
+                          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" />
                           <span className="min-w-0 break-words">
                             {branch.email.split("@")[0]}@<wbr />
                             {branch.email.split("@").slice(1).join("@").replace(/-/g, "\u2011")}
@@ -594,10 +625,10 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                 tone: "bg-[#e58c32]",
               },
               {
-                href: "https://wa.me/525518827979",
-                label: "WhatsApp",
-                aria: "Escribir por WhatsApp al 55 1882 7979",
-                icon: MessageCircle,
+                href: "https://wa.me/525611102371",
+                label: "Escríbenos",
+                aria: "Escríbenos por WhatsApp al 56 1110 2371",
+                icon: WhatsAppIcon,
                 tone: "bg-[#25D366]",
               },
               {
@@ -623,15 +654,25 @@ export function StoreLayout({ children }: { children: ReactNode }) {
               </a>
             ))
           : null}
-        <button
-          type="button"
-          aria-label={isQuickLinksOpen ? "Ocultar accesos rápidos" : "Mostrar accesos rápidos"}
-          aria-expanded={isQuickLinksOpen}
-          onClick={() => setIsQuickLinksOpen((open) => !open)}
-          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--mallorca-red)] text-white shadow-[0_10px_24px_rgba(212,59,43,0.45)] transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--mallorca-red)]"
-        >
-          {isQuickLinksOpen ? <X className="h-6 w-6" /> : <Info className="h-6 w-6" />}
-        </button>
+        <div className="relative">
+          {!isQuickLinksOpen ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-2 -right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[var(--mallorca-cacao)] shadow-md ring-1 ring-black/10 animate-bounce"
+            >
+              <Pointer className="h-3.5 w-3.5 -rotate-12" />
+            </span>
+          ) : null}
+          <button
+            type="button"
+            aria-label={isQuickLinksOpen ? "Ocultar accesos rápidos" : "Mostrar accesos rápidos"}
+            aria-expanded={isQuickLinksOpen}
+            onClick={() => setIsQuickLinksOpen((open) => !open)}
+            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--mallorca-red)] text-white shadow-[0_10px_24px_rgba(212,59,43,0.45)] transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--mallorca-red)]"
+          >
+            {isQuickLinksOpen ? <X className="h-6 w-6" /> : <MoreVertical className="h-6 w-6" />}
+          </button>
+        </div>
       </nav>
     </div>
   );

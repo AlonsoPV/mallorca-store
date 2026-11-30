@@ -632,6 +632,9 @@ export default function AdminProductForm() {
 
     const handleSuccess = (msg: string) => {
       void queryClient.invalidateQueries({ queryKey: getListAdminProductsQueryKey() });
+      void queryClient.invalidateQueries({
+        predicate: (q) => typeof q.queryKey[0] === "string" && q.queryKey[0].startsWith("/api/admin/inventory"),
+      });
       void queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
       void queryClient.invalidateQueries({ queryKey: getGetProductQueryKey(data.slug) });
       void queryClient.invalidateQueries({ queryKey: getGetAdminSummaryQueryKey() });

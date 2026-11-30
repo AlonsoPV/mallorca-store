@@ -5,11 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
-  Clock3,
   FilePenLine,
   LayoutDashboard,
   Package,
-  Settings2,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,9 +17,7 @@ export const BRANCH_WORKSPACE_TABS = [
   { key: "pedidos", label: "Pedidos", icon: ClipboardList, group: "ops" },
   { key: "productos", label: "Productos", icon: Package, group: "ops" },
   { key: "alertas", label: "Alertas", icon: Bell, group: "ops" },
-  { key: "horarios", label: "Horarios", icon: Clock3, group: "admin" },
   { key: "equipo", label: "Equipo", icon: Users, group: "admin" },
-  { key: "configuracion", label: "Configuración", icon: Settings2, group: "admin" },
   { key: "ficha", label: "Ficha", icon: FilePenLine, group: "ficha" },
 ] as const;
 

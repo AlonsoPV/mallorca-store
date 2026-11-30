@@ -441,6 +441,12 @@ export default function AdminBranches() {
                             <Button asChild className="h-9 min-w-[9rem] flex-1 rounded-none">
                               <Link href={`/admin/sucursales/${branch.id}`}>Abrir sucursal</Link>
                             </Button>
+                            <Button asChild variant="outline" className="h-9 rounded-none bg-background">
+                              <Link href={`/admin/sucursales/${branch.id}/editar`}>
+                                <FilePenLine className="mr-2 h-3.5 w-3.5" />
+                                Editar
+                              </Link>
+                            </Button>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button

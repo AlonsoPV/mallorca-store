@@ -2626,6 +2626,7 @@ function enrichInventoryRow(row: {
 }
 
 router.get("/admin/inventory", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   const q = inventoryQuery.safeParse(req.query);
   if (!q.success) { res.status(400).json({ error: q.error.message }); return; }
   if (q.data.branchId != null && !(await scopedBranchId(req, q.data.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
@@ -2670,6 +2671,7 @@ router.get("/admin/inventory", async (req, res): Promise<void> => {
 });
 
 router.get("/admin/inventory/matrix", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   const ids = await getAccessibleBranchIds(req);
   const rows = await db.select({ product: productsTable, branchProduct: branchProductsTable, branch: branchesTable,
     reservedStock: sql<number>`coalesce((select sum(${inventoryReservationsTable.quantity}) from ${inventoryReservationsTable} where ${inventoryReservationsTable.branchProductId} = ${branchProductsTable.id} and ${inventoryReservationsTable.status} = 'active'), 0)::int` })
@@ -2864,6 +2866,30 @@ router.patch("/admin/inventory/alerts/:id", async (req, res): Promise<void> => {
     if (message === "ALERT_NOT_FOUND") { res.status(404).json({ error: "Alert not found" }); return; }
     throw error;
   }
+});
+
+router.delete("/admin/inventory/alerts/:id", async (req, res): Promise<void> => {
+  const alertId = Number(req.params.id);
+  if (!Number.isInteger(alertId)) { res.status(400).json({ error: "Invalid alert id" }); return; }
+  const [existing] = await db
+    .select()
+    .from(inventoryAlertsTable)
+    .where(eq(inventoryAlertsTable.id, alertId));
+  if (!existing) { res.status(404).json({ error: "Alert not found" }); return; }
+  if (!(await canAccessBranch(req, existing.branchId))) {
+    res.status(403).json({ error: "Branch access denied" });
+    return;
+  }
+  const actor = await getRequestUser(req);
+  if (actor && actor.role === "staff" && !hasGlobalBranchAccess(actor)) {
+    res.status(403).json({ error: "Staff cannot delete alerts" });
+    return;
+  }
+  await db.transaction(async (tx) => {
+    await tx.delete(inventoryAlertEventsTable).where(eq(inventoryAlertEventsTable.alertId, alertId));
+    await tx.delete(inventoryAlertsTable).where(eq(inventoryAlertsTable.id, alertId));
+  });
+  res.json({ ok: true, id: alertId });
 });
 
 router.get("/admin/inventory/alerts/:id/events", async (req, res): Promise<void> => {
@@ -3130,6 +3156,7 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
 });
 
 router.get("/admin/products", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   const query = ListAdminProductsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -4030,6 +4057,7 @@ router.get("/admin/products/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  res.setHeader("Cache-Control", "no-store");
   res.json(GetAdminProductResponse.parse(detail));
 });
 

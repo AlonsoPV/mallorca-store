@@ -302,7 +302,7 @@ export default function Home() {
 
                 <div className="mallorca-reveal mallorca-reveal-delay-2 flex max-w-sm flex-col gap-5 md:justify-self-end md:border-l md:border-white/20 md:pl-8 lg:pl-10">
                   <p className="text-[0.95rem] leading-[1.5] text-white/82 md:text-base">
-                    Pastelería europea contemporánea, hecha cada mañana para acompañar la vida de la ciudad.
+                    Cada mañana horneamos para ti
                   </p>
                   <Link
                     href="/tienda"
@@ -350,7 +350,7 @@ export default function Home() {
           <div className="max-w-xl">
             <span className="mallorca-kicker text-[var(--mallorca-red)]">Carta</span>
             <h2 className="mallorca-display mt-3 text-[clamp(2rem,5vw,3.5rem)] leading-[0.95]">
-              El menú de la casa
+              Catálogo navideño
             </h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
               Pastelería, bollería y lo que sale del horno cada mañana.
@@ -396,14 +396,16 @@ export default function Home() {
       </section>
 
       {showFeatured ? (
-      <section className="flex h-[100dvh] max-h-[100dvh] flex-col justify-center overflow-hidden bg-[var(--mallorca-cream)] py-8 md:py-10">
+      <section className="bg-[var(--mallorca-cream)] py-14 sm:py-16 md:py-20 lg:py-24">
         <div className="container mx-auto px-5 md:px-8">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div className="min-w-0">
               <span className="mallorca-kicker text-[var(--mallorca-red)]">Destacados</span>
-              <h2 className="mallorca-display mt-3 max-w-2xl text-4xl leading-[0.92] md:mt-4 md:text-6xl">¿Qué se te antoja hoy?</h2>
+              <h2 className="mallorca-display mt-2.5 max-w-2xl text-[clamp(2rem,5vw,3.5rem)] leading-[0.95] md:mt-3">
+                ¿Qué se te antoja hoy?
+              </h2>
             </div>
-            <div className="flex items-center gap-4 md:mb-1">
+            <div className="flex items-center justify-between gap-4 sm:justify-end md:mb-1">
               <div className="flex items-center gap-2" aria-hidden={isLoadingFeatured}>
                 <button
                   type="button"
@@ -434,18 +436,18 @@ export default function Home() {
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
-              <Link href="/tienda" className="editorial-link text-sm font-bold text-[var(--mallorca-red)]">
+              <Link href="/tienda" className="editorial-link shrink-0 text-sm font-bold text-[var(--mallorca-red)]">
                 Ver todo <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
 
           {isLoadingFeatured ? (
-            <div className="mt-6 flex gap-5 overflow-hidden md:mt-8">
+            <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 md:mt-10 md:gap-6">
               {[1, 2, 3].map((item) => (
                 <div
                   key={item}
-                  className="h-[min(18rem,38dvh)] w-[78%] shrink-0 animate-pulse bg-black/5 sm:w-[46%] lg:w-[31%]"
+                  className="aspect-[4/5] w-full animate-pulse bg-black/5"
                 />
               ))}
             </div>
@@ -457,17 +459,17 @@ export default function Home() {
                 dragFree: true,
                 containScroll: "trimSnaps",
               }}
-              className="mt-6 md:mt-8"
+              className="mt-8 md:mt-10"
             >
-              <CarouselContent className="-ml-5 md:-ml-6">
+              <CarouselContent className="-ml-4 sm:-ml-5 md:-ml-6">
                 {featuredList.slice(0, 8).map((product) => (
                   <CarouselItem
                     key={product.id}
-                    className="basis-[78%] pl-5 sm:basis-[46%] md:pl-6 lg:basis-[31%]"
+                    className="basis-[82%] pl-4 sm:basis-[48%] sm:pl-5 lg:basis-1/3 lg:pl-6"
                   >
                     <ProductCard
                       product={product}
-                      className="[&>a>div]:!aspect-auto [&>a>div]:h-[min(18rem,38dvh)] [&_.pt-4]:pt-3 [&_h3]:text-base sm:[&_h3]:text-lg [&_p.mb-3]:mb-2 [&_p.mb-3]:hidden sm:[&_p.mb-3]:line-clamp-1 sm:[&_p.mb-3]:block"
+                      className="h-full"
                     />
                   </CarouselItem>
                 ))}

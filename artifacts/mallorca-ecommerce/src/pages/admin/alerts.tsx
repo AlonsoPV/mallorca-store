@@ -133,6 +133,20 @@ export default function AdminAlerts() {
     }
   };
 
+  const remove = async (id: number) => {
+    try {
+      const res = await fetch(`/api/admin/inventory/alerts/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("delete_failed");
+      await queryClient.invalidateQueries({ queryKey: getListInventoryAlertsQueryKey() });
+      toast({ title: "Alerta eliminada" });
+    } catch {
+      toast({ title: "No se pudo eliminar la alerta", variant: "destructive" });
+    }
+  };
+
   return (
     <AdminLayout>
       <AdminPageShell>
@@ -216,12 +230,14 @@ export default function AdminAlerts() {
               title="Críticas"
               rows={grouped.critical}
               onPatch={patch}
+              onRemove={remove}
               canResolve={canResolve}
             />
             <AlertSection
               title="Atención"
               rows={grouped.attention}
               onPatch={patch}
+              onRemove={remove}
               canResolve={canResolve}
             />
             {filters.status === "RESOLVED" ||
@@ -231,6 +247,7 @@ export default function AdminAlerts() {
                 title="Resueltas / descartadas"
                 rows={grouped.resolved}
                 onPatch={patch}
+                onRemove={remove}
                 canResolve={canResolve}
               />
             ) : null}
@@ -245,6 +262,7 @@ function AlertSection({
   title,
   rows,
   onPatch,
+  onRemove,
   canResolve,
 }: {
   title: string;
@@ -257,6 +275,7 @@ function AlertSection({
     id: number,
     body: { status?: "IN_PROGRESS" | "RESOLVED" | "DISMISSED"; resolutionNote?: string },
   ) => void;
+  onRemove: (id: number) => void;
   canResolve: boolean;
 }) {
   if (!rows?.length) return null;
@@ -360,9 +379,19 @@ function AlertSection({
                             })
                           }
                         >
-                          Descartar
+                          Apagar
                         </Button>
                       </>
+                    ) : null}
+                    {canResolve ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-none text-destructive hover:text-destructive"
+                        onClick={() => onRemove(alert.id)}
+                      >
+                        Quitar
+                      </Button>
                     ) : null}
                   </div>
                 </AdminTableCell>

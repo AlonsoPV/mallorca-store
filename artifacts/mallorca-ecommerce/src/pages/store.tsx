@@ -194,7 +194,9 @@ export default function Store() {
                     <span className="opacity-0 transition-opacity group-hover:opacity-100">↗</span>
                   </button>
                 </li>
-                {categories?.map((cat) => (
+                {categories
+                  ?.filter((cat) => (cat.productCount ?? 0) > 0)
+                  .map((cat) => (
                   <li key={cat.id}>
                     <button 
                       onClick={() => handleCategorySelect(cat.slug)}

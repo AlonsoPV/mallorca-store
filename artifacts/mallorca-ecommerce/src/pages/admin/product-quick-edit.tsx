@@ -47,7 +47,8 @@ export function ProductQuickEdit({ product, branches, categories, onClose, onSav
     const initial: Record<number, string> = {};
     for (const branch of branches) {
       const avail = product.availability?.find((a) => a.branchId === branch.id);
-      initial[branch.id] = avail ? String(avail.inventory) : "";
+      const physical = (avail as { physicalStock?: number } | undefined)?.physicalStock ?? avail?.inventory;
+      initial[branch.id] = avail && physical != null ? String(physical) : "";
     }
     return initial;
   });
@@ -57,6 +58,17 @@ export function ProductQuickEdit({ product, branches, categories, onClose, onSav
 
   const save = async () => {
     try {
+      const newBranchConfigs = branches
+        .map((branch) => {
+          const avail = product.availability?.find((a) => a.branchId === branch.id);
+          const next = stocks[branch.id];
+          if (avail || next === "" || next == null) return null;
+          const quantity = Number(next);
+          if (!Number.isFinite(quantity) || quantity < 0) return null;
+          return { branchId: branch.id, available: true, inventory: Math.trunc(quantity) };
+        })
+        .filter((item): item is { branchId: number; available: boolean; inventory: number } => item !== null);
+
       await updateProduct.mutateAsync({
         id: product.id,
         data: {
@@ -68,6 +80,7 @@ export function ProductQuickEdit({ product, branches, categories, onClose, onSav
           categoryIds: categoryIds.length ? categoryIds : undefined,
           primaryCategoryId: primaryCategoryId ?? undefined,
           tags: tagNames,
+          ...(newBranchConfigs.length ? { branchConfigurations: newBranchConfigs } : {}),
         } as any,
       });
 
@@ -76,12 +89,13 @@ export function ProductQuickEdit({ product, branches, categories, onClose, onSav
         const next = stocks[branch.id];
         if (!avail || next === "" || next == null) continue;
         const quantity = Number(next);
-        if (!Number.isFinite(quantity) || quantity === avail.inventory) continue;
+        const current = (avail as { physicalStock?: number }).physicalStock ?? avail.inventory;
+        if (!Number.isFinite(quantity) || quantity < 0 || quantity === current) continue;
         await updateInventory.mutateAsync({
           data: {
             branchId: branch.id,
             productId: product.id,
-            quantity,
+            quantity: Math.trunc(quantity),
             reason: "Edición rápida desde listado",
           },
         });

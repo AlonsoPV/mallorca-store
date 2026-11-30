@@ -37,10 +37,26 @@ import { Loader2, Trash2, Upload, ExternalLink, Eye, ChevronDown, Copy } from "l
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const SECTIONS = [
-  { id: "identidad", label: "Identidad" },
-  { id: "ubicacion", label: "Ubicación y contacto" },
-  { id: "horarios", label: "Horarios y canales" },
-  { id: "operacion", label: "Operación" },
+  {
+    id: "identidad",
+    label: "Identidad",
+    description: "Nombre, código interno, visibilidad en tienda y metadatos SEO.",
+  },
+  {
+    id: "ubicacion",
+    label: "Ubicación y contacto",
+    description: "Dirección física, teléfonos, correos y ubicación en mapas.",
+  },
+  {
+    id: "horarios",
+    label: "Horarios y canales",
+    description: "Horario semanal, días especiales, reservaciones y redes sociales.",
+  },
+  {
+    id: "operacion",
+    label: "Operación",
+    description: "Métodos de entrega, tiempos, tarifas, responsable, fotos y alertas.",
+  },
 ] as const;
 
 const DAYS: Array<{ day: string; label: string }> = [
@@ -574,10 +590,10 @@ export default function AdminBranchForm() {
 
   function field(label: string, children: ReactNode, hint?: string) {
     return (
-      <label className="block space-y-1.5 text-sm">
-        <span className="font-medium">{label}</span>
+      <label className="block space-y-2 text-sm">
+        <span className="block text-xs font-medium text-foreground/85">{label}</span>
         {children}
-        {hint && <span className="text-xs text-muted-foreground block">{hint}</span>}
+        {hint && <span className="block text-xs leading-relaxed text-muted-foreground">{hint}</span>}
       </label>
     );
   }
@@ -589,17 +605,19 @@ export default function AdminBranchForm() {
     children: ReactNode,
   ) {
     return (
-      <Collapsible open={open} onOpenChange={onOpenChange}>
+      <Collapsible open={open} onOpenChange={onOpenChange} className="rounded-lg border border-border/80 bg-muted/20">
         <CollapsibleTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-sm font-medium hover:bg-muted/50"
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
           >
-            {title}
-            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+            <span>{title}</span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} />
           </button>
         </CollapsibleTrigger>
-        <CollapsibleContent className="mt-3 space-y-3">{children}</CollapsibleContent>
+        <CollapsibleContent className="border-t border-border/60 px-4 py-4 space-y-5">
+          {children}
+        </CollapsibleContent>
       </Collapsible>
     );
   }
@@ -710,503 +728,925 @@ export default function AdminBranchForm() {
           />
         ) : null}
 
-        <div className="max-w-4xl space-y-6">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {SECTIONS.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => goSection(i)}
-              className={cn(
-                "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium border transition-colors",
-                section === i ? "bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="rounded-xl border bg-card p-5 space-y-4">
-          {section === 0 && (
-            <>
-              {field(
-                "Nombre *",
-                <Input value={form.name || ""} onChange={(e) => onNameChange(e.target.value)} placeholder="Mallorca Polanco" />,
-              )}
-              <div className="grid sm:grid-cols-2 gap-3">
-                {field(
-                  "Nombre corto",
-                  <Input
-                    value={form.shortName || ""}
-                    onChange={(e) => {
-                      shortNameTouched.current = true;
-                      set("shortName", e.target.value);
-                    }}
-                    placeholder="Polanco"
-                  />,
-                )}
-                {field(
-                  "Código *",
-                  <Input
-                    value={form.branchCode || ""}
-                    onChange={(e) => {
-                      if (!isNew && form.branchCode) setCodeWarning(true);
-                      set("branchCode", e.target.value.toUpperCase());
-                    }}
-                    placeholder="POL"
-                  />,
-                  codeWarning ? "Cambiar el código afecta imports y reportes." : "Único en imports y reportes.",
-                )}
-              </div>
-              <div className="grid sm:grid-cols-2 gap-3 items-end">
-                {field(
-                  "Estado",
-                  <select
-                    className="w-full h-10 rounded-md border px-3 bg-background"
-                    value={form.status || "inactive"}
-                    onChange={(e) => set("status", e.target.value as FormState["status"])}
-                  >
-                    <option value="active">Activa</option>
-                    <option value="inactive">Inactiva</option>
-                    <option value="archived">Archivada</option>
-                  </select>,
-                )}
-                <label className="flex items-center gap-2 text-sm h-10">
-                  <Checkbox checked={!!form.featured} onCheckedChange={(v) => set("featured", !!v)} />
-                  Destacada en storefront
-                </label>
-              </div>
-              {advancedBlock(showAdvancedIdentity, setShowAdvancedIdentity, "Slug, descripción y SEO", (
-                <>
-                  {field(
-                    "Slug",
-                    <Input
-                      value={form.slug || ""}
-                      onChange={(e) => {
-                        slugTouched.current = true;
-                        set("slug", e.target.value);
-                      }}
-                      placeholder="polanco"
-                    />,
+        <div className="max-w-5xl space-y-6">
+          <nav
+            aria-label="Secciones de la ficha"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          >
+            {SECTIONS.map((item, i) => {
+              const active = section === i;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => goSection(i)}
+                  aria-current={active ? "step" : undefined}
+                  className={cn(
+                    "group flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left transition-all",
+                    active
+                      ? "border-foreground bg-foreground text-background shadow-sm"
+                      : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
                   )}
-                  {field("Descripción corta", <Input value={form.shortDescription || ""} onChange={(e) => set("shortDescription", e.target.value)} />)}
-                  {field("Descripción completa", <Textarea value={form.description || ""} onChange={(e) => set("description", e.target.value)} rows={3} />)}
-                  {field("SEO title", <Input value={form.seoTitle || ""} onChange={(e) => set("seoTitle", e.target.value)} />)}
-                  {field("Meta description", <Textarea value={form.metaDescription || ""} onChange={(e) => set("metaDescription", e.target.value)} rows={2} />)}
-                  {field("OG image URL", <Input value={form.ogImageUrl || ""} onChange={(e) => set("ogImageUrl", e.target.value)} />)}
-                </>
-              ))}
-            </>
-          )}
-
-          {section === 1 && (
-            <>
-              <div className="grid sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">{field("Calle *", <Input value={form.street || ""} onChange={(e) => set("street", e.target.value)} />)}</div>
-                {field("Núm. exterior", <Input value={form.externalNumber || ""} onChange={(e) => set("externalNumber", e.target.value)} />)}
-              </div>
-              <div className="grid sm:grid-cols-3 gap-3">
-                {field("Colonia", <Input value={form.neighborhood || ""} onChange={(e) => set("neighborhood", e.target.value)} />)}
-                {field("C.P.", <Input value={form.postalCode || ""} onChange={(e) => set("postalCode", e.target.value)} />)}
-                {field("Alcaldía", <Input value={form.borough || ""} onChange={(e) => set("borough", e.target.value)} />)}
-              </div>
-              <div className="grid sm:grid-cols-2 gap-3">
-                {field("Teléfono *", <Input value={form.phone || ""} onChange={(e) => set("phone", e.target.value)} />)}
-                {field("WhatsApp", <Input value={form.whatsapp || ""} onChange={(e) => set("whatsapp", e.target.value)} placeholder="+525512345678" />)}
-              </div>
-              {field("Correo *", <Input type="email" value={form.email || ""} onChange={(e) => set("email", e.target.value)} />)}
-              {advancedBlock(showAdvancedLocation, setShowAdvancedLocation, "Más dirección, correos y mapas", (
-                <>
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    {field("Núm. interior", <Input value={form.internalNumber || ""} onChange={(e) => set("internalNumber", e.target.value)} />)}
-                    {field("Ciudad", <Input value={form.city || ""} onChange={(e) => set("city", e.target.value)} />)}
-                    {field("Estado", <Input value={form.state || ""} onChange={(e) => set("state", e.target.value)} />)}
-                  </div>
-                  {field("País", <Input value={form.country || ""} onChange={(e) => set("country", e.target.value)} />)}
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {field("Tel. secundario", <Input value={form.secondaryPhone || ""} onChange={(e) => set("secondaryPhone", e.target.value)} />)}
-                    {field("Mensaje WhatsApp", <Input value={form.whatsappDefaultMessage || ""} onChange={(e) => set("whatsappDefaultMessage", e.target.value)} />)}
-                  </div>
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    {field("Correo pedidos", <Input type="email" value={form.ordersEmail || ""} onChange={(e) => set("ordersEmail", e.target.value)} />)}
-                    {field("Correo reservaciones", <Input type="email" value={form.reservationsEmail || ""} onChange={(e) => set("reservationsEmail", e.target.value)} />)}
-                    {field("Correo admin", <Input type="email" value={form.adminEmail || ""} onChange={(e) => set("adminEmail", e.target.value)} />)}
-                  </div>
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    {field("Latitud", <Input type="number" value={form.latitude ?? ""} onChange={(e) => set("latitude", e.target.value === "" ? null : Number(e.target.value))} />)}
-                    {field("Longitud", <Input type="number" value={form.longitude ?? ""} onChange={(e) => set("longitude", e.target.value === "" ? null : Number(e.target.value))} />)}
-                    {field("Place ID", <Input value={form.placeId || ""} onChange={(e) => set("placeId", e.target.value)} />)}
-                  </div>
-                  {field(
-                    "Google Maps URL",
-                    <div className="flex gap-2">
-                      <Input value={form.mapsUrl || ""} onChange={(e) => set("mapsUrl", e.target.value)} />
-                      {form.mapsUrl ? (
-                        <Button type="button" variant="outline" asChild>
-                          <a href={form.mapsUrl} target="_blank" rel="noreferrer">Abrir</a>
-                        </Button>
-                      ) : null}
-                    </div>,
-                  )}
-                </>
-              ))}
-            </>
-          )}
-
-          {section === 2 && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">Horario semanal</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={applyHoursToWeekdays}>
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
-                    Lun → vie
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={applyHoursToAll}>
-                    Aplicar a toda la semana
-                  </Button>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground -mt-2">
-                Ajusta el lunes y replica con un clic.
-              </p>
-              <div className="space-y-2">
-                {(form.hours || defaultHours()).map((h, idx) => (
-                  <div key={h.day} className="grid grid-cols-[4.5rem_auto_1fr_1fr] gap-2 items-center">
-                    <span className="text-sm font-medium truncate">{h.label}</span>
-                    <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
-                      <Checkbox
-                        checked={h.closed}
-                        onCheckedChange={(v) => updateHour(idx, { closed: !!v })}
-                      />
-                      Cerrado
-                    </label>
-                    <Input
-                      type="time"
-                      disabled={h.closed}
-                      value={h.open}
-                      onChange={(e) => updateHour(idx, { open: e.target.value })}
-                    />
-                    <Input
-                      type="time"
-                      disabled={h.closed}
-                      value={h.close}
-                      onChange={(e) => updateHour(idx, { close: e.target.value })}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="border-t pt-4 space-y-4">
-                <div>
-                  <p className="text-sm font-medium">Reservaciones y redes</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Puedes activar varias opciones a la vez.
-                  </p>
-                </div>
-
-                <div className="space-y-3 rounded-lg border p-3">
-                  <label className="flex items-center gap-2 text-sm font-medium">
-                    <Checkbox
-                      checked={channelEnabled.openTable}
-                      onCheckedChange={(v) => {
-                        const on = !!v;
-                        setChannelEnabled((prev) => ({ ...prev, openTable: on }));
-                        if (!on) set("openTableUrl", "");
-                      }}
-                    />
-                    OpenTable
-                  </label>
-                  {channelEnabled.openTable &&
-                    field(
-                      "URL OpenTable",
-                      <Input
-                        value={form.openTableUrl || ""}
-                        onChange={(e) => set("openTableUrl", e.target.value)}
-                        placeholder="https://www.opentable.com/r/…"
-                      />,
+                >
+                  <span
+                    className={cn(
+                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold tabular-nums",
+                      active
+                        ? "bg-background/15 text-background"
+                        : "bg-muted text-muted-foreground group-hover:text-foreground",
                     )}
-                </div>
+                  >
+                    0{i + 1}
+                  </span>
+                  <span className="truncate text-xs font-medium sm:text-sm">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-                <div className="space-y-3 rounded-lg border p-3">
-                  <label className="flex items-center gap-2 text-sm font-medium">
-                    <Checkbox
-                      checked={channelEnabled.external}
-                      onCheckedChange={(v) => {
-                        const on = !!v;
-                        setChannelEnabled((prev) => ({ ...prev, external: on }));
-                        if (!on) {
-                          set("reservationUrl", "");
-                        } else if (!form.reservationCta) {
-                          set("reservationCta", "Reservar mesa");
-                        }
-                      }}
-                    />
-                    URL externa de reservación
-                  </label>
-                  {channelEnabled.external && (
-                    <div className="grid sm:grid-cols-2 gap-3">
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            <div className="border-b border-border/80 bg-muted/20 px-5 py-4 sm:px-7 sm:py-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-serif text-xl font-semibold tracking-tight text-foreground">
+                  {SECTIONS[section].label}
+                </h2>
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                  Paso {section + 1} de {SECTIONS.length}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {SECTIONS[section].description}
+              </p>
+            </div>
+
+            <div className="p-5 sm:p-7 space-y-8">
+              {section === 0 && (
+                <>
+                  <section className="space-y-4">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Datos básicos
+                    </h3>
+                    <div className="space-y-4">
                       {field(
-                        "URL de reservación",
+                        "Nombre *",
                         <Input
-                          value={form.reservationUrl || ""}
-                          onChange={(e) => set("reservationUrl", e.target.value)}
-                          placeholder="https://…"
+                          value={form.name || ""}
+                          onChange={(e) => onNameChange(e.target.value)}
+                          placeholder="Mallorca Polanco"
                         />,
                       )}
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {field(
+                          "Nombre corto",
+                          <Input
+                            value={form.shortName || ""}
+                            onChange={(e) => {
+                              shortNameTouched.current = true;
+                              set("shortName", e.target.value);
+                            }}
+                            placeholder="Polanco"
+                          />,
+                        )}
+                        {field(
+                          "Código *",
+                          <Input
+                            value={form.branchCode || ""}
+                            onChange={(e) => {
+                              if (!isNew && form.branchCode) setCodeWarning(true);
+                              set("branchCode", e.target.value.toUpperCase());
+                            }}
+                            placeholder="POL"
+                            className="font-mono uppercase"
+                          />,
+                          codeWarning
+                            ? "Cambiar el código afecta imports y reportes."
+                            : "Único en imports y reportes.",
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border/70 pt-6">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Estado y visibilidad
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
                       {field(
-                        "Texto CTA",
+                        "Estado",
+                        <select
+                          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          value={form.status || "inactive"}
+                          onChange={(e) => set("status", e.target.value as FormState["status"])}
+                        >
+                          <option value="active">Activa</option>
+                          <option value="inactive">Inactiva</option>
+                          <option value="archived">Archivada</option>
+                        </select>,
+                      )}
+                      <div className="sm:pt-6">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/15 px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/30">
+                          <span className="min-w-0">
+                            <span className="block font-medium text-foreground">Destacada en storefront</span>
+                            <span className="block text-xs text-muted-foreground">Prioriza esta sucursal en inicio</span>
+                          </span>
+                          <Switch
+                            checked={!!form.featured}
+                            onCheckedChange={(v) => set("featured", !!v)}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="border-t border-border/70 pt-6">
+                    {advancedBlock(showAdvancedIdentity, setShowAdvancedIdentity, "Slug, descripción y SEO", (
+                      <>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {field(
+                            "Slug",
+                            <Input
+                              value={form.slug || ""}
+                              onChange={(e) => {
+                                slugTouched.current = true;
+                                set("slug", e.target.value);
+                              }}
+                              placeholder="polanco"
+                              className="font-mono"
+                            />,
+                            "Identificador en la URL pública (/sucursales/slug).",
+                          )}
+                          {field(
+                            "SEO title",
+                            <Input
+                              value={form.seoTitle || ""}
+                              onChange={(e) => set("seoTitle", e.target.value)}
+                              placeholder="Pastelería Mallorca Polanco"
+                            />,
+                          )}
+                        </div>
+                        {field(
+                          "Descripción corta",
+                          <Input
+                            value={form.shortDescription || ""}
+                            onChange={(e) => set("shortDescription", e.target.value)}
+                          />,
+                        )}
+                        {field(
+                          "Descripción completa",
+                          <Textarea
+                            value={form.description || ""}
+                            onChange={(e) => set("description", e.target.value)}
+                            rows={3}
+                          />,
+                        )}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {field(
+                            "Meta description",
+                            <Textarea
+                              value={form.metaDescription || ""}
+                              onChange={(e) => set("metaDescription", e.target.value)}
+                              rows={2}
+                            />,
+                          )}
+                          {field(
+                            "OG image URL",
+                            <Input
+                              value={form.ogImageUrl || ""}
+                              onChange={(e) => set("ogImageUrl", e.target.value)}
+                              placeholder="https://…"
+                            />,
+                          )}
+                        </div>
+                      </>
+                    ))}
+                  </section>
+                </>
+              )}
+
+              {section === 1 && (
+                <>
+                  <section className="space-y-4">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Dirección principal
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        {field(
+                          "Calle *",
+                          <Input
+                            value={form.street || ""}
+                            onChange={(e) => set("street", e.target.value)}
+                          />,
+                        )}
+                      </div>
+                      {field(
+                        "Núm. exterior",
                         <Input
-                          value={form.reservationCta || ""}
-                          onChange={(e) => set("reservationCta", e.target.value)}
-                          placeholder="Reservar mesa"
+                          value={form.externalNumber || ""}
+                          onChange={(e) => set("externalNumber", e.target.value)}
                         />,
                       )}
                     </div>
-                  )}
-                </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      {field(
+                        "Colonia",
+                        <Input
+                          value={form.neighborhood || ""}
+                          onChange={(e) => set("neighborhood", e.target.value)}
+                        />,
+                      )}
+                      {field(
+                        "C.P.",
+                        <Input
+                          value={form.postalCode || ""}
+                          onChange={(e) => set("postalCode", e.target.value)}
+                        />,
+                      )}
+                      {field(
+                        "Alcaldía",
+                        <Input
+                          value={form.borough || ""}
+                          onChange={(e) => set("borough", e.target.value)}
+                        />,
+                      )}
+                    </div>
+                  </section>
 
-                <div className="space-y-3 rounded-lg border p-3">
-                  <label className="flex items-center gap-2 text-sm font-medium">
-                    <Checkbox
-                      checked={channelEnabled.instagram}
-                      onCheckedChange={(v) => {
-                        const on = !!v;
-                        setChannelEnabled((prev) => ({ ...prev, instagram: on }));
-                        if (!on) set("instagramUrl", "");
-                        else if (!form.instagramUrl) set("instagramUrl", "https://instagram.com/");
-                      }}
-                    />
-                    Instagram
-                  </label>
-                  {channelEnabled.instagram &&
-                    field(
-                      "URL Instagram",
-                      <Input
-                        value={form.instagramUrl || ""}
-                        onChange={(e) => set("instagramUrl", e.target.value)}
-                        placeholder="https://instagram.com/…"
-                      />,
-                    )}
-                </div>
-              </div>
-            </>
-          )}
+                  <section className="space-y-4 border-t border-border/70 pt-6">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Contacto
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {field(
+                        "Teléfono *",
+                        <Input
+                          value={form.phone || ""}
+                          onChange={(e) => set("phone", e.target.value)}
+                        />,
+                      )}
+                      {field(
+                        "WhatsApp",
+                        <Input
+                          value={form.whatsapp || ""}
+                          onChange={(e) => set("whatsapp", e.target.value)}
+                          placeholder="+525512345678"
+                        />,
+                      )}
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        {field(
+                          "Correo *",
+                          <Input
+                            type="email"
+                            value={form.email || ""}
+                            onChange={(e) => set("email", e.target.value)}
+                          />,
+                        )}
+                      </div>
+                    </div>
+                  </section>
 
-          {section === 3 && (
-            <>
-              <div className="flex flex-col gap-4 rounded-none border border-border p-4 text-sm max-w-xl">
-                <p className="text-muted-foreground">
-                  Enciende o apaga los métodos que esta sucursal ofrecerá al cliente.
-                </p>
-                <label className="flex items-center justify-between gap-4">
-                  <span>
-                    <span className="font-medium">Recolección (pickup)</span>
-                    <span className="mt-0.5 block text-muted-foreground">Cliente puede recoger en sucursal</span>
-                  </span>
-                  <Switch
-                    checked={!!form.pickupAvailable}
-                    onCheckedChange={(v) => set("pickupAvailable", v)}
-                  />
-                </label>
-                <label className="flex items-center justify-between gap-4 border-t border-border pt-4">
-                  <span>
-                    <span className="font-medium">Entrega a domicilio</span>
-                    <span className="mt-0.5 block text-muted-foreground">Cliente puede pedir envío</span>
-                  </span>
-                  <Switch
-                    checked={!!form.deliveryAvailable}
-                    onCheckedChange={(v) => set("deliveryAvailable", v)}
-                  />
-                </label>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-3">
-                {field("Prep. (min)", <Input type="number" value={form.preparationTimeMinutes ?? 30} onChange={(e) => set("preparationTimeMinutes", Number(e.target.value))} />)}
-                {field("Intervalo slots (min)", <Input type="number" value={form.pickupSlotIntervalMinutes ?? 30} onChange={(e) => set("pickupSlotIntervalMinutes", Number(e.target.value))} />)}
-                {field("Capacidad / slot", <Input type="number" value={form.pickupSlotCapacity ?? 10} onChange={(e) => set("pickupSlotCapacity", Number(e.target.value))} />)}
-                {field("Delivery (min)", <Input type="number" value={form.deliveryTimeMinutes ?? 60} onChange={(e) => set("deliveryTimeMinutes", Number(e.target.value))} />)}
-                {field("Radio (km)", <Input type="number" value={form.deliveryRadiusKm ?? ""} onChange={(e) => set("deliveryRadiusKm", e.target.value === "" ? null : Number(e.target.value))} />)}
-                {field("Costo delivery", <Input type="number" value={form.deliveryFee ?? 90} onChange={(e) => set("deliveryFee", Number(e.target.value))} />)}
-                {field("Pedido mínimo", <Input type="number" value={form.minimumOrder ?? ""} onChange={(e) => set("minimumOrder", e.target.value === "" ? null : Number(e.target.value))} />)}
-                {field("Gratis desde", <Input type="number" value={form.freeDeliveryFrom ?? ""} onChange={(e) => set("freeDeliveryFrom", e.target.value === "" ? null : Number(e.target.value))} />)}
-              </div>
-
-              {field(
-                "Responsable",
-                <select
-                  className="w-full h-10 rounded-md border px-3 bg-background"
-                  value={form.primaryUserId || ""}
-                  onChange={(e) => set("primaryUserId", e.target.value)}
-                >
-                  <option value="">Sin asignar…</option>
-                  {(users.data || []).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} · {u.email}
-                    </option>
-                  ))}
-                </select>,
+                  <section className="border-t border-border/70 pt-6">
+                    {advancedBlock(showAdvancedLocation, setShowAdvancedLocation, "Más dirección, correos y mapas", (
+                      <>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                          {field(
+                            "Núm. interior",
+                            <Input
+                              value={form.internalNumber || ""}
+                              onChange={(e) => set("internalNumber", e.target.value)}
+                            />,
+                          )}
+                          {field(
+                            "Ciudad",
+                            <Input
+                              value={form.city || ""}
+                              onChange={(e) => set("city", e.target.value)}
+                            />,
+                          )}
+                          {field(
+                            "Estado",
+                            <Input
+                              value={form.state || ""}
+                              onChange={(e) => set("state", e.target.value)}
+                            />,
+                          )}
+                          {field(
+                            "País",
+                            <Input
+                              value={form.country || ""}
+                              onChange={(e) => set("country", e.target.value)}
+                            />,
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          {field(
+                            "Tel. secundario",
+                            <Input
+                              value={form.secondaryPhone || ""}
+                              onChange={(e) => set("secondaryPhone", e.target.value)}
+                            />,
+                          )}
+                          {field(
+                            "Mensaje WhatsApp",
+                            <Input
+                              value={form.whatsappDefaultMessage || ""}
+                              onChange={(e) => set("whatsappDefaultMessage", e.target.value)}
+                            />,
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                          {field(
+                            "Correo pedidos",
+                            <Input
+                              type="email"
+                              value={form.ordersEmail || ""}
+                              onChange={(e) => set("ordersEmail", e.target.value)}
+                            />,
+                          )}
+                          {field(
+                            "Correo reservaciones",
+                            <Input
+                              type="email"
+                              value={form.reservationsEmail || ""}
+                              onChange={(e) => set("reservationsEmail", e.target.value)}
+                            />,
+                          )}
+                          {field(
+                            "Correo admin",
+                            <Input
+                              type="email"
+                              value={form.adminEmail || ""}
+                              onChange={(e) => set("adminEmail", e.target.value)}
+                            />,
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                          {field(
+                            "Latitud",
+                            <Input
+                              type="number"
+                              value={form.latitude ?? ""}
+                              onChange={(e) => set("latitude", e.target.value === "" ? null : Number(e.target.value))}
+                            />,
+                          )}
+                          {field(
+                            "Longitud",
+                            <Input
+                              type="number"
+                              value={form.longitude ?? ""}
+                              onChange={(e) => set("longitude", e.target.value === "" ? null : Number(e.target.value))}
+                            />,
+                          )}
+                          {field(
+                            "Place ID",
+                            <Input
+                              value={form.placeId || ""}
+                              onChange={(e) => set("placeId", e.target.value)}
+                            />,
+                          )}
+                        </div>
+                        {field(
+                          "Google Maps URL",
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <Input
+                              value={form.mapsUrl || ""}
+                              onChange={(e) => set("mapsUrl", e.target.value)}
+                              className="flex-1"
+                            />
+                            {form.mapsUrl ? (
+                              <Button type="button" variant="outline" asChild className="shrink-0">
+                                <a href={form.mapsUrl} target="_blank" rel="noreferrer">
+                                  Abrir mapa
+                                  <ExternalLink className="ml-1.5 h-3.5 w-3.5 opacity-60" />
+                                </a>
+                              </Button>
+                            ) : null}
+                          </div>,
+                        )}
+                      </>
+                    ))}
+                  </section>
+                </>
               )}
 
-              <div className="space-y-2 border-t pt-4">
-                <p className="text-sm font-medium">Imágenes</p>
-                <p className="text-xs text-muted-foreground">La primera es la foto principal.</p>
-                <label
-                  className={cn(
-                    "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-muted-foreground/40 bg-muted/20 px-4 py-8 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40",
-                    uploading && "pointer-events-none opacity-60",
-                  )}
-                >
-                  {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
-                  <span>{uploading ? "Subiendo…" : "Cargar imágenes"}</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                    multiple
-                    className="hidden"
-                    disabled={uploading}
-                    onChange={(e) => {
-                      if (e.target.files?.length) void handleImageFiles(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-                {imageAssets.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {imageAssets.map((asset, index) => (
-                      <div key={asset.id} className="relative overflow-hidden rounded-lg border bg-background">
-                        <img src={asset.previewUrl} alt={asset.fileName} className="aspect-[4/3] w-full object-cover" />
-                        <div className="flex items-center justify-between gap-2 p-2 text-[11px]">
-                          <span className="truncate font-medium">{index === 0 ? "Principal" : `Galería ${index}`}</span>
-                          <button
-                            type="button"
-                            aria-label="Eliminar imagen"
-                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
-                            onClick={() => removeImage(asset.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+              {section === 2 && (
+                <>
+                  <section className="space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                          Horario semanal
+                        </h3>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Ajusta el lunes y replica con un clic al resto de los días.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" variant="outline" onClick={applyHoursToWeekdays}>
+                          <Copy className="mr-1.5 h-3.5 w-3.5" />
+                          Lun → vie
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={applyHoursToAll}>
+                          Toda la semana
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-border/70 rounded-lg border border-border/80 bg-background">
+                      {(form.hours || defaultHours()).map((h, idx) => (
+                        <div
+                          key={h.day}
+                          className={cn(
+                            "grid grid-cols-1 gap-3 px-3.5 py-3 sm:grid-cols-[7.5rem_6.5rem_1fr_1fr] sm:items-center",
+                            h.closed && "bg-muted/25",
+                          )}
+                        >
+                          <div className="flex items-center justify-between sm:contents">
+                            <span className="text-sm font-medium text-foreground">{h.label}</span>
+                            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground whitespace-nowrap">
+                              <Checkbox
+                                checked={h.closed}
+                                onCheckedChange={(v) => updateHour(idx, { closed: !!v })}
+                              />
+                              Cerrado
+                            </label>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5 sm:contents">
+                            <div className="space-y-1 sm:space-y-0">
+                              <span className="block text-[11px] text-muted-foreground sm:hidden">Abre</span>
+                              <Input
+                                type="time"
+                                disabled={h.closed}
+                                value={h.open}
+                                onChange={(e) => updateHour(idx, { open: e.target.value })}
+                              />
+                            </div>
+                            <div className="space-y-1 sm:space-y-0">
+                              <span className="block text-[11px] text-muted-foreground sm:hidden">Cierra</span>
+                              <Input
+                                type="time"
+                                disabled={h.closed}
+                                value={h.close}
+                                onChange={(e) => updateHour(idx, { close: e.target.value })}
+                              />
+                            </div>
+                          </div>
                         </div>
-                        {asset.status === "uploading" && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs text-white">Subiendo…</div>
-                        )}
-                        {asset.status === "error" && (
-                          <div className="absolute inset-x-0 bottom-0 bg-destructive/90 px-2 py-1 text-[10px] text-white">
-                            {asset.error || "Error"}
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border/70 pt-6">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        Reservaciones y redes
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Activa los canales que quieras mostrar en la ficha pública de la sucursal.
+                      </p>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="rounded-lg border border-border/80 bg-muted/10 p-4 space-y-3">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium">
+                          <span>OpenTable</span>
+                          <Switch
+                            checked={channelEnabled.openTable}
+                            onCheckedChange={(v) => {
+                              const on = !!v;
+                              setChannelEnabled((prev) => ({ ...prev, openTable: on }));
+                              if (!on) set("openTableUrl", "");
+                            }}
+                          />
+                        </label>
+                        {channelEnabled.openTable &&
+                          field(
+                            "URL OpenTable",
+                            <Input
+                              value={form.openTableUrl || ""}
+                              onChange={(e) => set("openTableUrl", e.target.value)}
+                              placeholder="https://www.opentable.com/r/…"
+                            />,
+                          )}
+                      </div>
+
+                      <div className="rounded-lg border border-border/80 bg-muted/10 p-4 space-y-3">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium">
+                          <span>URL externa de reservación</span>
+                          <Switch
+                            checked={channelEnabled.external}
+                            onCheckedChange={(v) => {
+                              const on = !!v;
+                              setChannelEnabled((prev) => ({ ...prev, external: on }));
+                              if (!on) {
+                                set("reservationUrl", "");
+                              } else if (!form.reservationCta) {
+                                set("reservationCta", "Reservar mesa");
+                              }
+                            }}
+                          />
+                        </label>
+                        {channelEnabled.external && (
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            {field(
+                              "URL de reservación",
+                              <Input
+                                value={form.reservationUrl || ""}
+                                onChange={(e) => set("reservationUrl", e.target.value)}
+                                placeholder="https://…"
+                              />,
+                            )}
+                            {field(
+                              "Texto del botón (CTA)",
+                              <Input
+                                value={form.reservationCta || ""}
+                                onChange={(e) => set("reservationCta", e.target.value)}
+                                placeholder="Reservar mesa"
+                              />,
+                            )}
                           </div>
                         )}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
-              {advancedBlock(showAdvancedOps, setShowAdvancedOps, "Notificaciones", (
-                <>
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={!!form.notificationPreferences?.inApp}
-                        onCheckedChange={(v) =>
-                          set("notificationPreferences", { ...form.notificationPreferences, inApp: !!v })
-                        }
-                      />
-                      En el sistema
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={!!form.notificationPreferences?.email}
-                        onCheckedChange={(v) =>
-                          set("notificationPreferences", { ...form.notificationPreferences, email: !!v })
-                        }
-                      />
-                      Email
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={!!form.notificationPreferences?.whatsapp}
-                        onCheckedChange={(v) =>
-                          set("notificationPreferences", { ...form.notificationPreferences, whatsapp: !!v })
-                        }
-                      />
-                      WhatsApp
-                    </label>
-                  </div>
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={form.notificationPreferences?.lowStock !== false}
-                        onCheckedChange={(v) =>
-                          set("notificationPreferences", { ...form.notificationPreferences, lowStock: !!v })
-                        }
-                      />
-                      Stock bajo
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={form.notificationPreferences?.criticalStock !== false}
-                        onCheckedChange={(v) =>
-                          set("notificationPreferences", {
-                            ...form.notificationPreferences,
-                            criticalStock: !!v,
-                          })
-                        }
-                      />
-                      Crítico
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={form.notificationPreferences?.outOfStock !== false}
-                        onCheckedChange={(v) =>
-                          set("notificationPreferences", { ...form.notificationPreferences, outOfStock: !!v })
-                        }
-                      />
-                      Agotado
-                    </label>
-                  </div>
+                      <div className="rounded-lg border border-border/80 bg-muted/10 p-4 space-y-3">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium">
+                          <span>Instagram</span>
+                          <Switch
+                            checked={channelEnabled.instagram}
+                            onCheckedChange={(v) => {
+                              const on = !!v;
+                              setChannelEnabled((prev) => ({ ...prev, instagram: on }));
+                              if (!on) set("instagramUrl", "");
+                              else if (!form.instagramUrl) set("instagramUrl", "https://instagram.com/");
+                            }}
+                          />
+                        </label>
+                        {channelEnabled.instagram &&
+                          field(
+                            "URL Instagram",
+                            <Input
+                              value={form.instagramUrl || ""}
+                              onChange={(e) => set("instagramUrl", e.target.value)}
+                              placeholder="https://instagram.com/…"
+                            />,
+                          )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="space-y-3 border-t border-border/70 pt-6">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        Días especiales
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Solo lectura. Horarios especiales registrados para esta sucursal.
+                      </p>
+                    </div>
+                    {((existing.data as any)?.specialHours ?? []).length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+                        No hay días especiales configurados.
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-border/70 rounded-lg border border-border/80 bg-background text-sm">
+                        {((existing.data as any).specialHours as any[]).map((h, idx) => (
+                          <li key={`${h.date}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                            <span className="font-medium">
+                              {h.date}
+                              {h.label ? <span className="font-normal text-muted-foreground"> · {h.label}</span> : ""}
+                            </span>
+                            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                              {h.closed ? "Cerrado" : `${h.openTime || ""} — ${h.closeTime || ""}`}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
                 </>
-              ))}
-            </>
-          )}
-        </div>
+              )}
 
-        <div className="sticky bottom-0 z-10 -mx-4 sm:-mx-6 md:-mx-10 border-t bg-background/95 backdrop-blur px-4 sm:px-6 md:px-10 py-3 flex flex-wrap items-center justify-between gap-3">
-          <Button type="button" variant="outline" disabled={section === 0} onClick={() => goSection(section - 1)}>
-            Anterior
-          </Button>
-          <div className="flex gap-2">
-            {section < SECTIONS.length - 1 && (
-              <Button type="button" variant="secondary" onClick={() => goSection(section + 1)}>
-                Siguiente
-              </Button>
-            )}
-            {isNew ? (
-              <>
-                <Button type="button" variant="outline" disabled={saving} onClick={() => void persist(false)}>
-                  Guardar borrador
-                </Button>
-                <Button type="button" disabled={saving || !canActivate} onClick={() => void persist(true)}>
-                  Activar sucursal
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button type="button" disabled={saving || uploading} onClick={() => void persist(false)}>
-                  Guardar
-                </Button>
-                {form.status !== "active" && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={saving || !canActivate || uploading}
-                    onClick={() => void persist(true)}
-                  >
-                    Activar
-                  </Button>
-                )}
-              </>
-            )}
+              {section === 3 && (
+                <>
+                  <section className="space-y-4">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        Métodos de entrega
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Enciende o apaga las opciones que esta sucursal ofrece al cliente.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border/80 bg-muted/10 p-4 text-sm transition-colors hover:bg-muted/25">
+                        <span>
+                          <span className="block font-medium text-foreground">Recolección (pickup)</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            Cliente puede recoger en sucursal
+                          </span>
+                        </span>
+                        <Switch
+                          checked={!!form.pickupAvailable}
+                          onCheckedChange={(v) => set("pickupAvailable", v)}
+                        />
+                      </label>
+                      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border/80 bg-muted/10 p-4 text-sm transition-colors hover:bg-muted/25">
+                        <span>
+                          <span className="block font-medium text-foreground">Entrega a domicilio</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            Cliente puede pedir envío
+                          </span>
+                        </span>
+                        <Switch
+                          checked={!!form.deliveryAvailable}
+                          onCheckedChange={(v) => set("deliveryAvailable", v)}
+                        />
+                      </label>
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border/70 pt-6">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Tiempos, capacidad y tarifas
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      {field(
+                        "Prep. (min)",
+                        <Input
+                          type="number"
+                          value={form.preparationTimeMinutes ?? 30}
+                          onChange={(e) => set("preparationTimeMinutes", Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Intervalo slots (min)",
+                        <Input
+                          type="number"
+                          value={form.pickupSlotIntervalMinutes ?? 30}
+                          onChange={(e) => set("pickupSlotIntervalMinutes", Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Capacidad / slot",
+                        <Input
+                          type="number"
+                          value={form.pickupSlotCapacity ?? 10}
+                          onChange={(e) => set("pickupSlotCapacity", Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Delivery (min)",
+                        <Input
+                          type="number"
+                          value={form.deliveryTimeMinutes ?? 60}
+                          onChange={(e) => set("deliveryTimeMinutes", Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Radio (km)",
+                        <Input
+                          type="number"
+                          value={form.deliveryRadiusKm ?? ""}
+                          onChange={(e) => set("deliveryRadiusKm", e.target.value === "" ? null : Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Costo delivery",
+                        <Input
+                          type="number"
+                          value={form.deliveryFee ?? 90}
+                          onChange={(e) => set("deliveryFee", Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Pedido mínimo",
+                        <Input
+                          type="number"
+                          value={form.minimumOrder ?? ""}
+                          onChange={(e) => set("minimumOrder", e.target.value === "" ? null : Number(e.target.value))}
+                        />,
+                      )}
+                      {field(
+                        "Envío gratis desde",
+                        <Input
+                          type="number"
+                          value={form.freeDeliveryFrom ?? ""}
+                          onChange={(e) => set("freeDeliveryFrom", e.target.value === "" ? null : Number(e.target.value))}
+                        />,
+                      )}
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border/70 pt-6">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      Responsable de sucursal
+                    </h3>
+                    <div className="max-w-md">
+                      {field(
+                        "Usuario responsable",
+                        <select
+                          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          value={form.primaryUserId || ""}
+                          onChange={(e) => set("primaryUserId", e.target.value)}
+                        >
+                          <option value="">Sin asignar…</option>
+                          {(users.data || []).map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} · {u.email}
+                            </option>
+                          ))}
+                        </select>,
+                      )}
+                    </div>
+                  </section>
+
+                  <section className="space-y-4 border-t border-border/70 pt-6">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        Imágenes
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        La primera imagen es la foto principal; las demás aparecen en la galería de la sucursal.
+                      </p>
+                    </div>
+                    <label
+                      className={cn(
+                        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/35 bg-muted/15 px-4 py-8 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted/35",
+                        uploading && "pointer-events-none opacity-60",
+                      )}
+                    >
+                      {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
+                      <span className="font-medium text-foreground/80">
+                        {uploading ? "Subiendo imágenes…" : "Cargar imágenes"}
+                      </span>
+                      <span className="text-xs text-muted-foreground">JPG, PNG, WEBP o AVIF</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                        multiple
+                        className="hidden"
+                        disabled={uploading}
+                        onChange={(e) => {
+                          if (e.target.files?.length) void handleImageFiles(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {imageAssets.length > 0 && (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                        {imageAssets.map((asset, index) => (
+                          <div key={asset.id} className="group relative overflow-hidden rounded-lg border border-border bg-background">
+                            <img src={asset.previewUrl} alt={asset.fileName} className="aspect-[4/3] w-full object-cover" />
+                            <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
+                              <span className="truncate font-medium">
+                                {index === 0 ? "Principal" : `Galería ${index}`}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label="Eliminar imagen"
+                                className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                                onClick={() => removeImage(asset.id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            {asset.status === "uploading" && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-xs font-medium text-white">
+                                Subiendo…
+                              </div>
+                            )}
+                            {asset.status === "error" && (
+                              <div className="absolute inset-x-0 bottom-0 bg-destructive/90 px-2 py-1 text-[10px] text-white">
+                                {asset.error || "Error"}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="border-t border-border/70 pt-6">
+                    {advancedBlock(showAdvancedOps, setShowAdvancedOps, "Notificaciones", (
+                      <>
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                            Canales
+                          </p>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border/80 bg-background px-3 py-2.5 text-sm">
+                              <Checkbox
+                                checked={!!form.notificationPreferences?.inApp}
+                                onCheckedChange={(v) =>
+                                  set("notificationPreferences", { ...form.notificationPreferences, inApp: !!v })
+                                }
+                              />
+                              En el sistema
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border/80 bg-background px-3 py-2.5 text-sm">
+                              <Checkbox
+                                checked={!!form.notificationPreferences?.email}
+                                onCheckedChange={(v) =>
+                                  set("notificationPreferences", { ...form.notificationPreferences, email: !!v })
+                                }
+                              />
+                              Email
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border/80 bg-background px-3 py-2.5 text-sm">
+                              <Checkbox
+                                checked={!!form.notificationPreferences?.whatsapp}
+                                onCheckedChange={(v) =>
+                                  set("notificationPreferences", { ...form.notificationPreferences, whatsapp: !!v })
+                                }
+                              />
+                              WhatsApp
+                            </label>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                            Alertas de inventario
+                          </p>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border/80 bg-background px-3 py-2.5 text-sm">
+                              <Checkbox
+                                checked={form.notificationPreferences?.lowStock !== false}
+                                onCheckedChange={(v) =>
+                                  set("notificationPreferences", { ...form.notificationPreferences, lowStock: !!v })
+                                }
+                              />
+                              Stock bajo
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border/80 bg-background px-3 py-2.5 text-sm">
+                              <Checkbox
+                                checked={form.notificationPreferences?.criticalStock !== false}
+                                onCheckedChange={(v) =>
+                                  set("notificationPreferences", {
+                                    ...form.notificationPreferences,
+                                    criticalStock: !!v,
+                                  })
+                                }
+                              />
+                              Crítico
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border/80 bg-background px-3 py-2.5 text-sm">
+                              <Checkbox
+                                checked={form.notificationPreferences?.outOfStock !== false}
+                                onCheckedChange={(v) =>
+                                  set("notificationPreferences", { ...form.notificationPreferences, outOfStock: !!v })
+                                }
+                              />
+                              Agotado
+                            </label>
+                          </div>
+                        </div>
+                      </>
+                    ))}
+                  </section>
+                </>
+              )}
+            </div>
           </div>
-        </div>
+
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/95 px-4 py-3 shadow-sm backdrop-blur sm:px-6">
+            <Button type="button" variant="outline" disabled={section === 0} onClick={() => goSection(section - 1)}>
+              Anterior
+            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {section < SECTIONS.length - 1 && (
+                <Button type="button" variant="secondary" onClick={() => goSection(section + 1)}>
+                  Siguiente
+                </Button>
+              )}
+              {isNew ? (
+                <>
+                  <Button type="button" variant="outline" disabled={saving} onClick={() => void persist(false)}>
+                    Guardar borrador
+                  </Button>
+                  <Button type="button" disabled={saving || !canActivate} onClick={() => void persist(true)}>
+                    Activar sucursal
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button type="button" disabled={saving || uploading} onClick={() => void persist(false)}>
+                    Guardar cambios
+                  </Button>
+                  {form.status !== "active" && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={saving || !canActivate || uploading}
+                      onClick={() => void persist(true)}
+                    >
+                      Activar
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </AdminLayout>

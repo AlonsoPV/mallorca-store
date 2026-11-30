@@ -41,6 +41,30 @@ import navidad28 from "@/assets/stock/navidad-28.webp";
 import navidad29 from "@/assets/stock/navidad-29.webp";
 import navidad30 from "@/assets/stock/navidad-30.webp";
 
+import mallNav12 from "@assets/NAVIDAD/MALL NAV-12.webp";
+import mallNav27 from "@assets/NAVIDAD/MALL NAV-27.webp";
+import mallNav31 from "@assets/NAVIDAD/MALL NAV-31.webp";
+import mallNav35 from "@assets/NAVIDAD/MALL NAV-35.webp";
+import mallNav73 from "@assets/NAVIDAD/MALL NAV-73.webp";
+import mallNav86 from "@assets/NAVIDAD/MALL NAV-86.webp";
+import mallNav88 from "@assets/NAVIDAD/MALL NAV-88.webp";
+import mallNav102 from "@assets/NAVIDAD/MALL NAV-102.webp";
+import mallNav112 from "@assets/NAVIDAD/MALL NAV-112.webp";
+import mallNav117 from "@assets/NAVIDAD/MALL NAV-117.webp";
+import mallNav128 from "@assets/NAVIDAD/MALL NAV-128.webp";
+import mallNav129 from "@assets/NAVIDAD/MALL NAV-129.webp";
+import mallNav132 from "@assets/NAVIDAD/MALL NAV-132.webp";
+import mallNav136 from "@assets/NAVIDAD/MALL NAV-136.webp";
+import mallNav139 from "@assets/NAVIDAD/MALL NAV-139.webp";
+import mallNav141 from "@assets/NAVIDAD/MALL NAV-141.webp";
+import mallNav148 from "@assets/NAVIDAD/MALL NAV-148.webp";
+import mallNav153 from "@assets/NAVIDAD/MALL NAV-153.webp";
+import mallNav158 from "@assets/NAVIDAD/MALL NAV-158.webp";
+import mallNav160 from "@assets/NAVIDAD/MALL NAV-160.webp";
+import mallNav161 from "@assets/NAVIDAD/MALL NAV-161.webp";
+import mallNav170 from "@assets/NAVIDAD/MALL NAV-170.webp";
+import mallNav177 from "@assets/NAVIDAD/MALL NAV-177.webp";
+
 export const storeLogo = mallorcaLogo;
 export const storeHistoryPhoto = historyPhoto;
 /** Fallback de temporada / Navidad Mallorca. */
@@ -105,13 +129,37 @@ export const storeHeroSlides = HERO_STOCK.map((slide) => ({
 
 export const storeHeroLcpSrc = storeHeroSlides[0]?.src ?? "";
 
-/** Galería / mosaico de temporada Navidad. */
-const GALLERY_STOCK = [1, 2, 4, 11, 16, 17, 18, 21, 22, 28, 29, 30] as const;
+/** Galería / mosaico de temporada Navidad (`attached_assets/NAVIDAD`). */
+const NAVIDAD_GALLERY = [
+  mallNav12,
+  mallNav27,
+  mallNav31,
+  mallNav35,
+  mallNav73,
+  mallNav86,
+  mallNav88,
+  mallNav102,
+  mallNav112,
+  mallNav117,
+  mallNav128,
+  mallNav129,
+  mallNav132,
+  mallNav136,
+  mallNav139,
+  mallNav141,
+  mallNav148,
+  mallNav153,
+  mallNav158,
+  mallNav160,
+  mallNav161,
+  mallNav170,
+  mallNav177,
+] as const;
 
 const MOSAIC_KICKERS = ["Navidad", "Dulce", "De la casa", "Mesa"] as const;
 
-export const storeMosaicImages = GALLERY_STOCK.map((index, position) => ({
-  src: stockPhoto(index),
+export const storeMosaicImages = NAVIDAD_GALLERY.map((src, position) => ({
+  src,
   alt: "Navidad Pastelería Mallorca",
   title: "Navidad",
   kicker: MOSAIC_KICKERS[position % MOSAIC_KICKERS.length],
