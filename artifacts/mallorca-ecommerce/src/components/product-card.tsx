@@ -154,26 +154,43 @@ export function ProductCard({ product, className, showBranchAvailability = false
           </p>
         </Link>
 
-        <div className="mt-auto flex items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-2">
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-[var(--mallorca-cacao)]/10 pt-3">
+          <div className="flex items-baseline gap-2">
             {!branchId && !showBranchAvailability ? (
-              <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground sm:text-xs">Desde {formatMxn(product.salePrice ?? product.price)}</span>
+              <span className="text-base font-semibold tracking-tight text-[var(--mallorca-cacao)] tabular-nums sm:text-lg">
+                {formatMxn(product.salePrice ?? product.price)}
+              </span>
             ) : currentSalePrice != null && currentSalePrice < currentPrice ? (
               <>
-                <span className="text-xs font-medium text-primary sm:text-base">{formatMxn(currentSalePrice)}</span>
-                <span className="hidden text-sm text-muted-foreground line-through sm:inline">{formatMxn(currentPrice)}</span>
+                <span className="text-base font-semibold tracking-tight text-[var(--mallorca-red)] tabular-nums sm:text-lg">
+                  {formatMxn(currentSalePrice)}
+                </span>
+                <span className="text-xs text-muted-foreground line-through tabular-nums sm:text-sm">
+                  {formatMxn(currentPrice)}
+                </span>
               </>
             ) : (
-               <span className="text-xs font-medium text-foreground sm:text-base">{formatMxn(currentPrice)}</span>
+              <span className="text-base font-semibold tracking-tight text-[var(--mallorca-cacao)] tabular-nums sm:text-lg">
+                {formatMxn(currentPrice)}
+              </span>
             )}
           </div>
           {canQuickAdd ? (
-             <Button type="button" variant="ghost" size="sm" onClick={handleQuickAdd} disabled={isAdding} className="h-8 gap-1 px-1 text-primary hover:bg-primary/10 hover:text-primary sm:h-9 sm:px-2">
-              <Plus className="h-4 w-4" />
-               <span className="hidden text-xs font-bold tracking-wide sm:inline">{isAdding ? "Añadiendo" : "Añadir"}</span>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleQuickAdd}
+              disabled={isAdding}
+              className="h-9 gap-1.5 rounded-full bg-[var(--mallorca-red)] px-3.5 text-xs font-semibold tracking-wide text-white shadow-sm transition-all hover:bg-[var(--mallorca-red-dark)] hover:shadow active:scale-[0.98] sm:px-4"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isAdding ? "Añadiendo…" : "Añadir"}</span>
             </Button>
           ) : (
-             <Link href={`/producto/${product.slug}`} className="editorial-link whitespace-nowrap text-[10px] font-bold tracking-wide text-primary sm:text-xs">
+            <Link
+              href={`/producto/${product.slug}`}
+              className="inline-flex h-9 items-center rounded-full border border-[var(--mallorca-cacao)]/20 px-3.5 text-xs font-semibold tracking-wide text-[var(--mallorca-cacao)] transition-colors hover:border-[var(--mallorca-red)] hover:text-[var(--mallorca-red)]"
+            >
               Ver opciones
             </Link>
           )}
