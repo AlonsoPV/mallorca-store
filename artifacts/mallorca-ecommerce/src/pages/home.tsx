@@ -396,7 +396,7 @@ export default function Home() {
       </section>
 
       {showFeatured ? (
-      <section className="bg-[var(--mallorca-cream)] py-14 sm:py-16 md:py-20 lg:py-24">
+      <section className="bg-[var(--mallorca-cream)] py-14 sm:py-16 md:py-20 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:py-12">
         <div className="container mx-auto px-5 md:px-8">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div className="min-w-0">
