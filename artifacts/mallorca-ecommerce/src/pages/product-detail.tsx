@@ -11,7 +11,7 @@ import { useParams, Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { writeCartCache } from "@/lib/cart-cache";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowRight, Plus, Minus, Info, AlertCircle, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Minus, Info, AlertCircle, ChevronRight, ShoppingBag } from "lucide-react";
 import { useEffect, useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/lib/cart-context";
@@ -399,18 +399,28 @@ export default function ProductDetail() {
                   </p>
                 ) : null}
 
-                <div className="flex items-start gap-2.5 border-y border-border py-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void openBranchPicker();
+                  }}
+                  className="group flex w-full items-start gap-2.5 border-y border-border py-2.5 text-left transition-colors hover:bg-muted/40"
+                >
                   <ShoppingBag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate font-serif text-base leading-tight md:text-lg">
                       <span className="mallorca-kicker mr-2 inline text-primary">Tu Mallorca</span>
-                      {currentBranchAvailability?.branchName || "Elige tu Mallorca al añadir"}
+                      {currentBranchAvailability?.branchName || "Elige tu Mallorca"}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground md:text-sm">
                       {availabilityText}
                     </p>
                   </div>
-                </div>
+                  <span className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                    {branchId ? "Cambiar" : "Elegir"}
+                    <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </button>
 
                 {product.variants && product.variants.length > 0 ? (
                   <div>

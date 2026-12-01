@@ -311,18 +311,20 @@ export default function Home() {
                   {" "}hasta México.
                 </h1>
 
-                <div className="mallorca-reveal mallorca-reveal-delay-2 flex max-w-sm flex-col gap-5 md:justify-self-end md:border-l md:border-white/20 md:pl-8 lg:pl-10">
-                  <p className="text-[0.95rem] leading-[1.5] text-white/82 md:text-base">
-                    Cada mañana horneamos para ti
+                <div className="mallorca-reveal mallorca-reveal-delay-2 flex max-w-[17rem] flex-col gap-6 md:justify-self-end md:border-l md:border-white/25 md:pl-8 lg:max-w-[18.5rem] lg:pl-10">
+                  <p className="font-serif text-[1.35rem] leading-[1.28] tracking-[-0.02em] text-white sm:text-[1.45rem] md:text-[1.55rem]">
+                    Cada mañana{" "}
+                    <em className="italic text-white/95">horneamos</em>{" "}
+                    para ti.
                   </p>
                   <Link
                     href="/tienda"
-                    className="group mt-1 inline-flex items-center gap-4 text-white"
+                    className="group inline-flex w-fit items-center gap-3.5 text-white"
                   >
-                    <span className="border-b border-white/35 pb-1 text-[0.72rem] font-bold uppercase tracking-[0.18em] transition-colors group-hover:border-[var(--mallorca-red)]">
+                    <span className="border-b border-white/50 pb-1 text-[0.7rem] font-bold uppercase tracking-[0.2em] transition-colors group-hover:border-[var(--mallorca-red)] group-hover:text-white">
                       Ver la tienda
                     </span>
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--mallorca-red)] shadow-[0_8px_20px_rgba(212,59,43,0.35)] transition-all duration-300 group-hover:scale-105 group-hover:bg-[var(--mallorca-red-dark)]">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mallorca-red)] shadow-[0_8px_20px_rgba(212,59,43,0.35)] transition-all duration-300 group-hover:scale-105 group-hover:bg-[var(--mallorca-red-dark)]">
                       <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </span>
                   </Link>
