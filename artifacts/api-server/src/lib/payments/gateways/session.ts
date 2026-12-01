@@ -342,7 +342,7 @@ async function settleFetchedPayment(input: {
       .limit(1);
 
     if (outcome.action === "mark_paid") {
-      let inventoryCommittedAt = order.inventoryCommittedAt ?? now;
+      let inventoryCommittedAt: Date | null = order.inventoryCommittedAt ?? now;
       if (!order.inventoryCommittedAt) {
         try {
           await commitOrderReservations(tx, order.id, null);

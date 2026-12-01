@@ -31,6 +31,11 @@ import { addDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cartLeadNotice, formatMxn, resolveFulfillmentMethod } from "@/lib/availability-copy";
 import { isCartNotFoundError, isLikelyCreatedOrderError } from "@/lib/cart-recovery";
+import {
+  clearLegacyGuestOrderUrl,
+  readLastGuestOrderUrl,
+  rememberGuestOrderUrl,
+} from "@/lib/guest-order-storage";
 import { toastStorefrontMessage, toastStorefrontNotice } from "@/components/storefront-notice";
 import {
   assertDeliveryPaymentAllowed,
@@ -137,6 +142,10 @@ export default function CheckoutPage() {
   const [lng, setLng] = useState<number | null>(null);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    clearLegacyGuestOrderUrl();
+  }, []);
   const [redirectingTo, setRedirectingTo] = useState<string | null>(null);
   const [skipPreview, setSkipPreview] = useState(false);
 
@@ -393,7 +402,7 @@ export default function CheckoutPage() {
 
       const orderUrl = `/pedido/${order.id}/${order.guestAccessToken}`;
       try {
-        localStorage.setItem("mallorca_last_guest_order", orderUrl);
+        rememberGuestOrderUrl(orderUrl);
         sessionStorage.removeItem("mallorca_checkout_draft");
       } catch { /* Receipt remains accessible when browser storage is unavailable. */ }
       try { clearCartSession(); } catch { /* Converted carts cannot be reused; retry payment from the receipt. */ }
@@ -421,7 +430,7 @@ export default function CheckoutPage() {
       if (isCartNotFoundError(err) || isLikelyCreatedOrderError(err)) {
         setSkipPreview(true);
         try {
-          const last = localStorage.getItem("mallorca_last_guest_order");
+          const last = readLastGuestOrderUrl();
           if (last) {
             setLocation(last);
             return;

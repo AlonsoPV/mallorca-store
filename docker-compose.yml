@@ -1,0 +1,71 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      DATABASE_URL: ${DATABASE_URL:?Set a staging/production PostgreSQL URL in the deployment secret manager}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?Set the canonical HTTPS URL}
+      STOREFRONT_PUBLIC_URL: ${PUBLIC_APP_URL:?Set the canonical HTTPS URL}
+      APP_BASE_URL: ${PUBLIC_APP_URL:?Set the canonical HTTPS URL}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
+      PAYMENT_SECRETS_KEY: ${PAYMENT_SECRETS_KEY:-}
+      PAYMENT_ENVIRONMENT: ${PAYMENT_ENVIRONMENT:-sandbox}
+      PAYPAL_ENVIRONMENT: ${PAYPAL_ENVIRONMENT:-sandbox}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
+      MERCADOPAGO_PUBLIC_KEY: ${MERCADOPAGO_PUBLIC_KEY:-}
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_ECOMM_USER: ${SMTP_ECOMM_USER:-}
+      SMTP_ECOMM_PASS: ${SMTP_ECOMM_PASS:-}
+      SMTP_PEDIDOS_USER: ${SMTP_PEDIDOS_USER:-}
+      SMTP_PEDIDOS_PASS: ${SMTP_PEDIDOS_PASS:-}
+      SMTP_SUCURSAL_USER: ${SMTP_SUCURSAL_USER:-}
+      SMTP_SUCURSAL_PASS: ${SMTP_SUCURSAL_PASS:-}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      args:
+        BASE_PATH: /
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
+        VITE_PUBLIC_SITE_URL: ${PUBLIC_APP_URL:-https://store.example.test}
+        VITE_CLERK_PROXY_URL: /api/__clerk
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

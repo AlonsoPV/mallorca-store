@@ -15,6 +15,8 @@ import {
   useListBranchAudit,
   getGetAdminBranchQueryKey,
   getListAdminProductsQueryKey,
+  getListAdminBranchesQueryKey,
+  getListCategoriesQueryKey,
   getListBranchAssignmentsQueryKey,
   getListBranchAuditQueryKey,
   type AdminProduct,
@@ -212,13 +214,24 @@ export default function AdminBranchDetail() {
   const [stockTarget, setStockTarget] = useState<AdminProduct | null>(null);
   const catalogQuery = useListAdminProducts(
     {},
-    { query: { enabled: tab === TAB.productos && Number.isFinite(branchId) } },
+    {
+      query: {
+        enabled: tab === TAB.productos && Number.isFinite(branchId),
+        queryKey: getListAdminProductsQueryKey({}),
+      },
+    },
   );
   const branchesQuery = useListAdminBranches({
-    query: { enabled: tab === TAB.productos && Number.isFinite(branchId) },
+    query: {
+      enabled: tab === TAB.productos && Number.isFinite(branchId),
+      queryKey: getListAdminBranchesQueryKey(),
+    },
   });
   const categoriesQuery = useListCategories({
-    query: { enabled: tab === TAB.productos && Number.isFinite(branchId) },
+    query: {
+      enabled: tab === TAB.productos && Number.isFinite(branchId),
+      queryKey: getListCategoriesQueryKey(),
+    },
   });
   const updateInventory = useUpdateAdminInventory();
 

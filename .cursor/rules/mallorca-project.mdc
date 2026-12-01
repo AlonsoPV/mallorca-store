@@ -1,0 +1,14 @@
+---
+description: Reglas de trabajo para Mallorca Ecommerce fuera de Replit.
+globs: "**/*"
+alwaysApply: true
+---
+
+- Runtime del workspace: Node.js 24 y pnpm 10.26.1. Instala con `pnpm install --frozen-lockfile`.
+- Antes de entregar cambios, ejecuta `pnpm run typecheck`, `pnpm test` y `pnpm run build`.
+- Las pruebas de integración de promociones escriben datos. Ejecútalas solo contra una base aislada y sembrada; nunca contra producción ni una base compartida.
+- `pnpm --filter @workspace/db run push` es solo para la base de desarrollo indicada. No lo uses para migrar producción.
+- No presupongas que Clerk o App Storage administrados por Replit funcionarán fuera de Replit. Consulta `docs/ARCHITECTURE.md` y `docs/PRODUCTION_READINESS.md`.
+- Mantén pagos en sandbox hasta recibir autorización explícita y verificar credenciales/webhooks en staging.
+- No cambies DNS ni apuntes el dominio principal hasta que el checklist de `docs/MIGRATION.md` esté aprobado.
+- Conserva `.replit` y los manifiestos de artifacts para que el entorno actual de Replit siga funcionando.
