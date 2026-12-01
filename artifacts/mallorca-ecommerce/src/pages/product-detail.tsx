@@ -551,8 +551,8 @@ export default function ProductDetail() {
       </section>
 
       {crossSellProducts.length > 0 ? (
-        <section className="flex h-[calc(100dvh-var(--store-header-height,4.5rem))] max-h-[calc(100dvh-var(--store-header-height,4.5rem))] flex-col justify-center overflow-hidden border-t border-border bg-[var(--mallorca-cream)]">
-          <div className="container mx-auto px-4 py-6 md:px-6 md:py-8">
+        <section className="border-t border-border bg-[var(--mallorca-cream)] py-14 sm:py-16 md:py-20">
+          <div className="container mx-auto px-5 md:px-8">
             <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-6">
               <div>
                 <h2 className="mallorca-display text-[clamp(1.85rem,4vw,3rem)] leading-[0.94]">
@@ -564,19 +564,12 @@ export default function ProductDetail() {
               </div>
             </div>
 
-            <div
-              className={cn(
-                "mt-5 grid gap-4 md:mt-6 md:gap-5",
-                crossSellProducts.length === 1 && "grid-cols-1 sm:max-w-sm",
-                crossSellProducts.length === 2 && "grid-cols-2",
-                crossSellProducts.length >= 3 && "grid-cols-2 lg:grid-cols-3",
-              )}
-            >
+            <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 -mx-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:mt-10 md:flex-wrap md:gap-6 md:overflow-visible md:px-0 md:pb-0">
               {crossSellProducts.map((item) => (
                 <ProductCard
                   key={item.id}
                   product={item}
-                  className="[&>a>div]:!aspect-auto [&>a>div]:h-[min(14rem,32dvh)] sm:[&>a>div]:h-[min(16rem,36dvh)] md:[&>a>div]:h-[min(18rem,40dvh)] [&_.pt-4]:pt-2.5 [&_h3]:text-sm sm:[&_h3]:text-base md:[&_h3]:text-lg [&_p.mb-3]:mb-1.5 [&_p.mb-3]:hidden sm:[&_p.mb-3]:line-clamp-1 sm:[&_p.mb-3]:block"
+                  className="h-full w-[78vw] max-w-[300px] shrink-0 snap-start md:w-[350px] md:max-w-[350px]"
                 />
               ))}
             </div>

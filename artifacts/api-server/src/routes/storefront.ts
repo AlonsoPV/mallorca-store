@@ -1,4 +1,6 @@
 import { Router, type IRouter } from "express";
+import nodemailer from "nodemailer";
+import { z } from "zod";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
   branchesTable,
@@ -23,7 +25,14 @@ import {
   serializeBranch,
 } from "../lib/catalog";
 import { subscribeToCatalogChanges } from "../lib/catalog-events";
+import {
+  loadStoredMailboxes,
+  resolveCareersRecipient,
+  resolvePasswordResetMailbox,
+} from "../lib/mailboxes";
+import { logger } from "../lib/logger";
 import { listStoreMenus, readStoreMenuFile } from "../lib/store-menus";
+import { listHomeCarouselSlides, readHomeCarouselImage } from "../lib/home-carousel";
 
 const router: IRouter = Router();
 
@@ -264,6 +273,125 @@ router.get("/menus/:key/file", async (req, res): Promise<void> => {
     res.send(file.data);
   } catch {
     res.status(503).json({ error: "Aplica la migración de menús (009_store_menus.sql)." });
+  }
+});
+
+router.get("/carousel", async (_req, res): Promise<void> => {
+  try {
+    res.json({ slides: await listHomeCarouselSlides() });
+  } catch {
+    res.json({ slides: [] });
+  }
+});
+
+router.get("/carousel/:id/image", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "ID inválido" });
+    return;
+  }
+  try {
+    const img = await readHomeCarouselImage(id);
+    if (!img) {
+      res.status(404).json({ error: "Imagen no encontrada" });
+      return;
+    }
+    res.setHeader("Content-Type", img.contentType);
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(img.data);
+  } catch {
+    res.status(503).json({ error: "No se pudo cargar la imagen del carrusel." });
+  }
+});
+
+const careersApplySchema = z.object({
+  fullName: z.string().trim().min(2, "Ingresa tu nombre completo").max(160),
+  email: z.string().trim().email("Ingresa un correo válido").max(180),
+  phone: z.string().trim().min(7, "Ingresa un teléfono válido").max(40),
+  cvFileName: z.string().trim().min(1).max(200),
+  cvBase64: z.string().min(1),
+});
+
+router.post("/careers/apply", async (req, res): Promise<void> => {
+  const parsed = careersApplySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || "Datos inválidos" });
+    return;
+  }
+
+  const { fullName, email, phone, cvFileName, cvBase64 } = parsed.data;
+  const rawBase64 = cvBase64.replace(/^data:application\/pdf;base64,/i, "").trim();
+  const pdfBuffer = Buffer.from(rawBase64, "base64");
+  if (!pdfBuffer.length || pdfBuffer.length > 5 * 1024 * 1024) {
+    res.status(400).json({ error: "El archivo PDF debe pesar máximo 5 MB." });
+    return;
+  }
+  if (pdfBuffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
+    res.status(400).json({ error: "Adjunta un archivo PDF válido." });
+    return;
+  }
+
+  try {
+    const stored = await loadStoredMailboxes();
+    const recipient = resolveCareersRecipient(stored);
+    const sender = resolvePasswordResetMailbox(stored);
+    if (!sender) {
+      logger.warn({ recipient }, "POST /careers/apply: SMTP mailbox not configured");
+      res.status(503).json({
+        error: "El envío de solicitudes aún no está configurado. Intenta más tarde.",
+      });
+      return;
+    }
+
+    const safeFileName = (cvFileName.replace(/[^\w.\- ]+/g, "_") || "CV.pdf").endsWith(".pdf")
+      ? cvFileName.replace(/[^\w.\- ]+/g, "_")
+      : `${cvFileName.replace(/[^\w.\- ]+/g, "_")}.pdf`;
+
+    const transporter = nodemailer.createTransport({
+      host: sender.host,
+      port: sender.port,
+      secure: sender.secure,
+      auth: { user: sender.user, pass: sender.pass },
+    });
+
+    await transporter.sendMail({
+      from: sender.from,
+      to: recipient,
+      replyTo: email,
+      subject: `Bolsa de trabajo: ${fullName}`,
+      text: [
+        "Nueva solicitud desde Bolsa de Trabajo — Pastelería Mallorca",
+        "",
+        `Nombre completo: ${fullName}`,
+        `Correo electrónico: ${email}`,
+        `Teléfono: ${phone}`,
+        `CV adjunto: ${safeFileName}`,
+      ].join("\n"),
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #2b1d16; line-height: 1.5;">
+          <h2 style="margin: 0 0 12px; color: #d43b2b;">Nueva solicitud — Bolsa de Trabajo</h2>
+          <p style="margin: 0 0 16px; color: #5c4a40;">Se recibió una postulación desde la tienda en línea de Pastelería Mallorca.</p>
+          <table style="border-collapse: collapse; width: 100%; max-width: 520px;">
+            <tr><td style="padding: 6px 0; font-weight: 600; width: 150px;">Nombre completo:</td><td style="padding: 6px 0;">${xmlEscape(fullName)}</td></tr>
+            <tr><td style="padding: 6px 0; font-weight: 600;">Correo:</td><td style="padding: 6px 0;"><a href="mailto:${xmlEscape(email)}">${xmlEscape(email)}</a></td></tr>
+            <tr><td style="padding: 6px 0; font-weight: 600;">Teléfono:</td><td style="padding: 6px 0;">${xmlEscape(phone)}</td></tr>
+            <tr><td style="padding: 6px 0; font-weight: 600;">CV adjunto:</td><td style="padding: 6px 0;">${xmlEscape(safeFileName)}</td></tr>
+          </table>
+        </div>
+      `,
+      attachments: [
+        {
+          filename: safeFileName,
+          content: pdfBuffer,
+          contentType: "application/pdf",
+        },
+      ],
+    });
+
+    res.status(201).json({ ok: true });
+  } catch (error) {
+    logger.error({ error }, "POST /careers/apply failed");
+    res.status(500).json({ error: "No pudimos enviar tu solicitud. Intenta de nuevo en unos minutos." });
   }
 });
 

@@ -2470,6 +2470,106 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (!globalThis.__mallorcaCarouselSlides) {
+    globalThis.__mallorcaCarouselSlides = [];
+    globalThis.__mallorcaCarouselNextId = 1;
+  }
+  const carouselMeta = (s) => ({
+    id: s.id,
+    alt: s.alt,
+    fileName: s.fileName,
+    contentType: s.contentType,
+    sortOrder: s.sortOrder,
+    createdAt: s.createdAt,
+    src: `/api/carousel/${s.id}/image?v=${encodeURIComponent(s.createdAt)}`,
+  });
+
+  if (req.method === "GET" && (path === "/api/carousel" || path === "/api/admin/carousel")) {
+    const sorted = [...globalThis.__mallorcaCarouselSlides].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    send(res, 200, { slides: sorted.map(carouselMeta) });
+    return;
+  }
+
+  const carouselImageMatch = path.match(/^\/api\/carousel\/(\d+)\/image$/);
+  if (req.method === "GET" && carouselImageMatch) {
+    const id = Number(carouselImageMatch[1]);
+    const found = globalThis.__mallorcaCarouselSlides.find((s) => s.id === id);
+    if (!found) {
+      send(res, 404, { error: "Imagen no encontrada" });
+      return;
+    }
+    res.writeHead(200, {
+      "content-type": found.contentType,
+      "content-length": found.data.length,
+      "cache-control": "public, max-age=31536000, immutable",
+      "access-control-allow-origin": "*",
+    });
+    res.end(found.data);
+    return;
+  }
+
+  if (req.method === "POST" && path === "/api/admin/carousel") {
+    const body = await readJson(req);
+    const contentType = String(body?.contentType || "image/webp").toLowerCase();
+    const cleanB64 = String(body?.dataBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+    const data = Buffer.from(cleanB64, "base64");
+    if (!data.length || data.length > 6 * 1024 * 1024) {
+      send(res, 400, { error: "Imagen inválida o supera 6 MB." });
+      return;
+    }
+    const id = globalThis.__mallorcaCarouselNextId++;
+    const slide = {
+      id,
+      alt: String(body?.alt || "Pastelería Mallorca").trim(),
+      fileName: String(body?.fileName || `slide-${id}.webp`),
+      contentType,
+      data,
+      sortOrder: globalThis.__mallorcaCarouselSlides.length,
+      createdAt: new Date().toISOString(),
+    };
+    globalThis.__mallorcaCarouselSlides.push(slide);
+    send(res, 201, { slide: carouselMeta(slide) });
+    return;
+  }
+
+  if (req.method === "PATCH" && path === "/api/admin/carousel/reorder") {
+    const body = await readJson(req);
+    const ids = Array.isArray(body?.ids) ? body.ids.map(Number) : [];
+    ids.forEach((id, idx) => {
+      const found = globalThis.__mallorcaCarouselSlides.find((s) => s.id === id);
+      if (found) found.sortOrder = idx;
+    });
+    const sorted = [...globalThis.__mallorcaCarouselSlides].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    send(res, 200, { slides: sorted.map(carouselMeta) });
+    return;
+  }
+
+  const adminCarouselMatch = path.match(/^\/api\/admin\/carousel\/(\d+)$/);
+  if (adminCarouselMatch && req.method === "PATCH") {
+    const id = Number(adminCarouselMatch[1]);
+    const body = await readJson(req);
+    const found = globalThis.__mallorcaCarouselSlides.find((s) => s.id === id);
+    if (!found) {
+      send(res, 404, { error: "Foto no encontrada" });
+      return;
+    }
+    found.alt = String(body?.alt || "Pastelería Mallorca").trim();
+    send(res, 200, { slide: carouselMeta(found) });
+    return;
+  }
+
+  if (adminCarouselMatch && req.method === "DELETE") {
+    const id = Number(adminCarouselMatch[1]);
+    const idx = globalThis.__mallorcaCarouselSlides.findIndex((s) => s.id === id);
+    if (idx === -1) {
+      send(res, 404, { error: "Foto no encontrada" });
+      return;
+    }
+    globalThis.__mallorcaCarouselSlides.splice(idx, 1);
+    send(res, 200, { ok: true });
+    return;
+  }
+
   const menuFileMatch = path.match(/^\/api\/menus\/([^/]+)\/file$/);
   if (req.method === "GET" && menuFileMatch) {
     const parsed = parseMenuKey(decodeURIComponent(menuFileMatch[1]));

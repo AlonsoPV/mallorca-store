@@ -88,6 +88,17 @@ export default function Home() {
     retry: 1,
     staleTime: 30_000,
   });
+  const homeCarousel = useQuery({
+    queryKey: ["home-carousel"],
+    queryFn: () =>
+      customFetch<{ slides: { id: number; src: string; alt: string }[] }>("/api/carousel"),
+    retry: 1,
+    staleTime: 30_000,
+  });
+  const carouselImages =
+    homeCarousel.data?.slides && homeCarousel.data.slides.length > 0
+      ? homeCarousel.data.slides
+      : storeMosaicImages;
   const menuHref = resolveMenuHref(menus.data?.menus, branchId);
   const { data: branchesData } = useListBranches();
   const branches = Array.isArray(branchesData) ? branchesData : undefined;
@@ -896,7 +907,7 @@ export default function Home() {
           }}
         >
           <CarouselContent className="-ml-3 sm:-ml-4 md:-ml-5">
-            {storeMosaicImages.map((image) => (
+            {carouselImages.map((image) => (
               <CarouselItem
                 key={image.src}
                 className="basis-[82%] pl-3 sm:basis-[48%] sm:pl-4 md:basis-[38%] md:pl-5 lg:basis-[30%]"

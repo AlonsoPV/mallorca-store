@@ -1,4 +1,4 @@
-export const MAILBOX_ROLES: readonly ["system", "customer", "branch", "contact"];
+export const MAILBOX_ROLES: readonly ["system", "customer", "branch", "contact", "careers"];
 export const DEFAULT_SMTP_HOST: string;
 export const DEFAULT_SMTP_PORT: number;
 export const DEV_SYSTEM_EMAIL: string;

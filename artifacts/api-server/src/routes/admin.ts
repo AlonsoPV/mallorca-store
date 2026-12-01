@@ -102,6 +102,14 @@ import {
 import { fulfillmentSchedule, isValidSlotTime, mexicoDate } from "../lib/fulfillment-schedule";
 import { getMailboxCatalog, upsertMailbox } from "../lib/mailboxes";
 import { deleteStoreMenu, listStoreMenus, saveStoreMenu } from "../lib/store-menus";
+import {
+  createHomeCarouselSlide,
+  decodeCarouselImage,
+  deleteHomeCarouselSlide,
+  listHomeCarouselSlides,
+  reorderHomeCarouselSlides,
+  updateHomeCarouselSlide,
+} from "../lib/home-carousel";
 import { parseMenuKey } from "../../store-menu.mjs";
 import { isMailboxRole, parseMailboxUpdate } from "../../mailbox-config.mjs";
 import {
@@ -1449,6 +1457,103 @@ router.get("/admin/menus", async (req, res): Promise<void> => {
     });
   } catch {
     res.status(503).json({ error: "Aplica la migración de menús (009_store_menus.sql)." });
+  }
+});
+
+const uploadCarouselSlideSchema = z.object({
+  alt: z.string().trim().max(240).optional().default(""),
+  fileName: z.string().trim().min(1).max(200),
+  contentType: z.string().trim().min(1).max(80),
+  dataBase64: z.string().min(1),
+});
+
+router.get("/admin/carousel", async (_req, res): Promise<void> => {
+  try {
+    res.json({ slides: await listHomeCarouselSlides() });
+  } catch (err) {
+    console.error("[admin/carousel] list error:", err);
+    res.status(503).json({ error: "No se pudieron cargar las fotos del carrusel." });
+  }
+});
+
+router.post("/admin/carousel", async (req, res): Promise<void> => {
+  const parsed = uploadCarouselSlideSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Datos de imagen inválidos." });
+    return;
+  }
+  const decoded = decodeCarouselImage(parsed.data.dataBase64, parsed.data.contentType);
+  if ("error" in decoded) {
+    res.status(400).json({ error: decoded.error });
+    return;
+  }
+  try {
+    const slide = await createHomeCarouselSlide({
+      alt: parsed.data.alt || "Pastelería Mallorca",
+      fileName: parsed.data.fileName,
+      contentType: decoded.contentType,
+      data: decoded.buffer,
+    });
+    res.status(201).json({ slide });
+  } catch (err) {
+    console.error("[admin/carousel] create error:", err);
+    res.status(500).json({ error: "No se pudo guardar la foto en el carrusel." });
+  }
+});
+
+router.patch("/admin/carousel/reorder", async (req, res): Promise<void> => {
+  const ids = Array.isArray(req.body?.ids)
+    ? (req.body.ids as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+  if (!ids.length) {
+    res.status(400).json({ error: "Lista de IDs inválida." });
+    return;
+  }
+  try {
+    const slides = await reorderHomeCarouselSlides(ids);
+    res.json({ slides });
+  } catch (err) {
+    console.error("[admin/carousel] reorder error:", err);
+    res.status(500).json({ error: "No se pudo reordenar el carrusel." });
+  }
+});
+
+router.patch("/admin/carousel/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "ID inválido." });
+    return;
+  }
+  const alt = typeof req.body?.alt === "string" ? req.body.alt.trim().slice(0, 240) : "";
+  try {
+    const slide = await updateHomeCarouselSlide(id, alt || "Pastelería Mallorca");
+    if (!slide) {
+      res.status(404).json({ error: "Foto no encontrada." });
+      return;
+    }
+    res.json({ slide });
+  } catch (err) {
+    console.error("[admin/carousel] update error:", err);
+    res.status(500).json({ error: "No se pudo actualizar la foto." });
+  }
+});
+
+router.delete("/admin/carousel/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "ID inválido." });
+    return;
+  }
+  try {
+    const deleted = await deleteHomeCarouselSlide(id);
+    if (!deleted) {
+      res.status(404).json({ error: "Foto no encontrada." });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[admin/carousel] delete error:", err);
+    res.status(500).json({ error: "No se pudo eliminar la foto." });
   }
 });
 

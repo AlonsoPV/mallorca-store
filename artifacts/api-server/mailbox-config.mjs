@@ -1,6 +1,6 @@
 import { extractEmailAddress } from "./order-email-transport.mjs";
 
-export const MAILBOX_ROLES = ["system", "customer", "branch", "contact"];
+export const MAILBOX_ROLES = ["system", "customer", "branch", "contact", "careers"];
 export const DEFAULT_SMTP_HOST = "smtp.hostinger.com";
 export const DEFAULT_SMTP_PORT = 465;
 /** Correo de desarrollo / sistema de la tienda (Hostinger). */
@@ -26,7 +26,7 @@ export function parseFromDisplayName(value) {
 
 export function mailboxConfigured(role, address, passwordConfigured) {
   if (!extractEmailAddress(address)) return false;
-  if (role === "contact") return true;
+  if (role === "contact" || role === "careers") return true;
   return Boolean(passwordConfigured);
 }
 

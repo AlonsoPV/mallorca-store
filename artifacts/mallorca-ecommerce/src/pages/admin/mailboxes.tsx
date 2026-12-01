@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { BriefcaseBusiness, Pencil, Plus } from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
 import {
   AdminError,
@@ -38,7 +38,7 @@ import { sanitizeErrorCopy } from "@/lib/cart-recovery";
 
 const MAILBOXES_KEY = ["admin", "mailboxes"] as const;
 
-type MailboxRole = "system" | "customer" | "branch" | "contact";
+type MailboxRole = "system" | "customer" | "branch" | "contact" | "careers";
 
 type PublicMailbox = {
   role: MailboxRole;
@@ -176,6 +176,49 @@ export default function AdminMailboxes() {
     setOpen(true);
   }
 
+  const [careersEmail, setCareersEmail] = useState("");
+  const careersMailbox = byRole.careers;
+
+  useEffect(() => {
+    if (careersMailbox?.address) {
+      setCareersEmail(careersMailbox.address);
+    }
+  }, [careersMailbox?.address]);
+
+  const saveCareers = useMutation({
+    mutationFn: async () => {
+      const address = careersEmail.trim();
+      return customFetch<MailboxCatalog>("/api/admin/mailboxes/careers", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          address,
+          displayName: "Bolsa de Trabajo",
+        }),
+      });
+    },
+    onSuccess: (next) => {
+      queryClient.setQueryData(MAILBOXES_KEY, next);
+      toast({ title: "Correo de Bolsa de trabajo guardado" });
+    },
+    onError: (err) => {
+      toast({
+        title: "No se pudo guardar",
+        description: sanitizeErrorCopy(err, "Revisa el correo e inténtalo de nuevo."),
+        variant: "destructive",
+      });
+    },
+  });
+
+  function submitCareers(event: React.FormEvent) {
+    event.preventDefault();
+    if (!careersEmail.trim().includes("@")) {
+      toast({ title: "Escribe un correo válido", variant: "destructive" });
+      return;
+    }
+    saveCareers.mutate();
+  }
+
   function submit() {
     if (!form.address.includes("@")) {
       toast({ title: "Escribe el correo completo de Hostinger", variant: "destructive" });
@@ -263,6 +306,44 @@ export default function AdminMailboxes() {
               })}
             </AdminTableBody>
           </AdminTable>
+        ) : null}
+
+        {!catalog.isLoading && !catalog.isError ? (
+          <section className="mt-8 rounded-xl border border-border bg-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <BriefcaseBusiness className="h-4 w-4 text-primary" />
+                  <h2 className="text-base font-semibold tracking-tight">Bolsa de trabajo</h2>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Indica el correo al que llegarán las solicitudes y CVs enviados desde el pop-up de Bolsa de Trabajo.
+                </p>
+              </div>
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                {careersMailbox?.configured ? "Configurado" : "Por defecto"}
+              </span>
+            </div>
+
+            <form onSubmit={submitCareers} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="careers-recipient-email">Correo destino de solicitudes</Label>
+                <Input
+                  id="careers-recipient-email"
+                  type="email"
+                  value={careersEmail}
+                  onChange={(e) => setCareersEmail(e.target.value)}
+                  placeholder="rh@pasteleria-mallorca.mx"
+                />
+              </div>
+              <Button type="submit" className="rounded-none sm:shrink-0" disabled={saveCareers.isPending}>
+                {saveCareers.isPending ? "Guardando…" : "Guardar correo"}
+              </Button>
+            </form>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Si lo dejas vacío, las solicitudes se enviarán al correo de contacto configurado o a atencionacliente@pasteleria-mallorca.mx.
+            </p>
+          </section>
         ) : null}
 
         {!catalog.isLoading && !catalog.isError && catalog.data?.ready ? (

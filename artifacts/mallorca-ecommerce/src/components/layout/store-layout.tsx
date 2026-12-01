@@ -6,6 +6,7 @@ import { useCart } from "@/lib/cart-context";
 import { BranchSelector } from "@/components/branch-selector";
 import { FulfillmentSelector } from "@/components/fulfillment-selector";
 import { MiniCart } from "@/components/mini-cart";
+import { CareersModal } from "@/components/careers-modal";
 import { useGetCart, useGetMe, useListBranches, getGetCartQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppAuth } from "@/lib/app-auth";
@@ -68,6 +69,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isQuickLinksOpen, setIsQuickLinksOpen] = useState(false);
+  const [isCareersOpen, setIsCareersOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
   const headerChromeRef = useRef<HTMLDivElement>(null);
@@ -279,6 +281,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-[100dvh] flex flex-col overflow-x-hidden bg-background selection:bg-primary selection:text-white">
       <MiniCart />
+      <CareersModal open={isCareersOpen} onOpenChange={setIsCareersOpen} />
       <header className={`${isHeroHeader ? "absolute text-white" : "sticky border-border/70 bg-background/90 text-foreground shadow-sm backdrop-blur-xl"} top-0 z-50 w-full border-b transition-all duration-300`}>
         <div ref={headerChromeRef}>
         <div className={`container mx-auto flex min-w-0 items-center gap-2 px-4 transition-all duration-300 md:gap-3 md:px-6 ${isScrolled ? "h-14" : "h-[4.5rem]"}`}>
@@ -483,7 +486,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                       href="tel:+525611102371"
                       className="inline-flex items-center gap-2.5 transition-colors hover:text-[var(--mallorca-red)]"
                     >
-                      <Phone className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                      <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-white/45" />
                       <span>56 1110 2371</span>
                     </a>
                   </li>
@@ -499,11 +502,6 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                 {[
                   { href: "https://www.pasteleria-mallorca.com/", icon: Globe2, label: "Mallorca España" },
                   { href: "https://xetux-e.com/facturacion/webFact", icon: FileText, label: "Facturación" },
-                  {
-                    href: "https://pasteleria-mallorca.mx/bolsa-de-trabajo",
-                    icon: BriefcaseBusiness,
-                    label: "Bolsa de trabajo",
-                  },
                 ].map((item) => (
                   <li key={item.label}>
                     <a
@@ -517,6 +515,16 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                     </a>
                   </li>
                 ))}
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setIsCareersOpen(true)}
+                    className="inline-flex items-center gap-2.5 text-[13px] text-white/80 transition-colors hover:text-[var(--mallorca-red)]"
+                  >
+                    <BriefcaseBusiness className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                    <span>Bolsa de trabajo</span>
+                  </button>
+                </li>
               </ul>
             </nav>
 
@@ -561,7 +569,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                           href={`tel:${branch.phone}`}
                           className="flex items-center gap-2 transition-colors hover:text-[var(--mallorca-red)]"
                         >
-                          <Phone className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                          <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 opacity-60" />
                           <span>{branch.phone}</span>
                         </a>
                       )}
@@ -615,15 +623,23 @@ export function StoreLayout({ children }: { children: ReactNode }) {
         />
       ) : null}
       <nav aria-label="Accesos rápidos" className="pointer-events-none fixed bottom-24 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
-        {isQuickLinksOpen
-          ? [
-              {
-                href: "https://pasteleria-mallorca.mx/bolsa-de-trabajo",
-                label: "Bolsa de trabajo",
-                aria: "Bolsa de trabajo",
-                icon: BriefcaseBusiness,
-                tone: "bg-[#e58c32]",
-              },
+        {isQuickLinksOpen ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setIsQuickLinksOpen(false);
+                setIsCareersOpen(true);
+              }}
+              aria-label="Bolsa de trabajo"
+              className="pointer-events-auto flex items-center gap-3 rounded-full bg-white py-1.5 pl-4 pr-1.5 text-[#1c1c1c] shadow-[0_12px_28px_rgba(28,20,16,0.22)] animate-in fade-in slide-in-from-bottom-2 transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mallorca-red)]"
+            >
+              <span className="text-sm font-semibold leading-tight">Bolsa de trabajo</span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e58c32] text-white">
+                <BriefcaseBusiness className="h-5 w-5" />
+              </span>
+            </button>
+            {[
               {
                 href: "https://wa.me/525611102371",
                 label: "Escríbenos",
@@ -652,8 +668,9 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                   <item.icon className="h-5 w-5" />
                 </span>
               </a>
-            ))
-          : null}
+            ))}
+          </>
+        ) : null}
         <div className="relative">
           {!isQuickLinksOpen ? (
             <span

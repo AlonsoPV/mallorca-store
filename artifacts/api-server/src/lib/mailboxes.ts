@@ -232,6 +232,21 @@ async function writeMailbox(role: MailboxRole, input: MailboxUpdateInput) {
     });
 }
 
+export function resolveCareersRecipient(
+  rows: StoredMailbox[],
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const careers = rows.find((item) => item.role === "careers" && item.enabled);
+  const careersAddr = extractEmailAddress(careers?.address);
+  if (careersAddr) return careersAddr;
+  const envAddr = extractEmailAddress(env.CAREERS_EMAIL);
+  if (envAddr) return envAddr;
+  const contact = rows.find((item) => item.role === "contact" && item.enabled);
+  const contactAddr = extractEmailAddress(contact?.address);
+  if (contactAddr) return contactAddr;
+  return "atencionacliente@pasteleria-mallorca.mx";
+}
+
 export async function upsertMailbox(
   role: MailboxRole,
   input: MailboxUpdateInput,

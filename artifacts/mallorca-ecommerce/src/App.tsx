@@ -55,6 +55,7 @@ const AdminUsers = lazy(() => import('@/pages/admin/users'));
 const AdminPaymentMethods = lazy(() => import('@/pages/admin/payment-methods'));
 const AdminMailboxes = lazy(() => import('@/pages/admin/mailboxes'));
 const AdminMenus = lazy(() => import('@/pages/admin/menus'));
+const AdminCarousel = lazy(() => import('@/pages/admin/carousel'));
 const ClerkShell = lazy(() => import('@/clerk-shell'));
 
 function AdminRoute({ children }: { children: ReactNode }) {
@@ -236,6 +237,9 @@ function AppRoutes() {
       </Route>
       <Route path="/admin/menus">
         <AdminRoute><AdminMenus /></AdminRoute>
+      </Route>
+      <Route path="/admin/carrusel">
+        <AdminRoute><AdminCarousel /></AdminRoute>
       </Route>
       <Route path="/admin/alertas">
         <AdminRoute><AdminAlerts /></AdminRoute>
