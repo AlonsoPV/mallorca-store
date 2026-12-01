@@ -41,7 +41,6 @@ import navidad28 from "@/assets/stock/navidad-28.webp";
 import navidad29 from "@/assets/stock/navidad-29.webp";
 import navidad30 from "@/assets/stock/navidad-30.webp";
 
-import mallNav12 from "@assets/NAVIDAD/MALL NAV-12.webp";
 import mallNav27 from "@assets/NAVIDAD/MALL NAV-27.webp";
 import mallNav31 from "@assets/NAVIDAD/MALL NAV-31.webp";
 import mallNav35 from "@assets/NAVIDAD/MALL NAV-35.webp";
@@ -131,7 +130,6 @@ export const storeHeroLcpSrc = storeHeroSlides[0]?.src ?? "";
 
 /** Galería / mosaico de temporada Navidad (`attached_assets/NAVIDAD`). */
 const NAVIDAD_GALLERY = [
-  mallNav12,
   mallNav27,
   mallNav31,
   mallNav35,

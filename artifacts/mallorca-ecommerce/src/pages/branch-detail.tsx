@@ -458,11 +458,11 @@ export default function BranchDetail() {
                 setApi={setProductsApi}
                 opts={{ align: "start", containScroll: "trimSnaps" }}
               >
-                <CarouselContent className="-ml-4 md:-ml-6">
+                <CarouselContent className="-ml-3 sm:-ml-4 md:-ml-6">
                   {branch.products.map(product => (
                     <CarouselItem
                       key={product.id}
-                      className="basis-[82%] pl-4 sm:basis-1/2 md:pl-6 xl:basis-1/3"
+                      className="basis-[72%] pl-3 sm:basis-1/2 sm:pl-4 md:pl-6 xl:basis-1/3"
                     >
                       <ProductCard
                         product={product}

@@ -297,34 +297,34 @@ export default function Home() {
           style={{ paddingTop: "var(--store-header-height, 4.5rem)" }}
         >
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col justify-end gap-8 py-3 md:justify-center md:gap-10 md:py-4">
+            <div className="flex min-h-0 flex-1 flex-col justify-end gap-5 py-2 sm:gap-7 md:justify-center md:gap-10 md:py-4">
               <div className="mallorca-reveal flex items-center gap-3 text-white/85">
-                <span className="h-px w-10 shrink-0 bg-[var(--mallorca-red)] sm:w-14" />
-                <span className="mallorca-kicker">De Madrid a México · CDMX</span>
+                <span className="h-px w-8 shrink-0 bg-[var(--mallorca-red)] sm:w-14" />
+                <span className="mallorca-kicker text-[0.65rem] sm:text-[0.7rem]">De Madrid a México · CDMX</span>
               </div>
 
-              <div className="grid min-h-0 items-end gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.75fr)] md:items-end md:gap-12 lg:gap-16">
-                <h1 className="mallorca-display mallorca-reveal mallorca-reveal-delay text-balance text-[clamp(2.6rem,calc(1.1rem+4.2vw),5.5rem)] leading-[1.02] tracking-[-0.045em] text-white">
+              <div className="grid min-h-0 items-end gap-5 sm:gap-7 md:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.75fr)] md:items-end md:gap-12 lg:gap-16">
+                <h1 className="mallorca-display mallorca-reveal mallorca-reveal-delay text-balance text-[clamp(2.15rem,calc(1rem+7.5vw),5.5rem)] leading-[1.02] tracking-[-0.045em] text-white">
                   Un clásico que{" "}
                   <em className="font-serif italic text-[var(--mallorca-red)]">viajó</em>
                   <br className="hidden sm:block" />
                   {" "}hasta México.
                 </h1>
 
-                <div className="mallorca-reveal mallorca-reveal-delay-2 flex max-w-[17rem] flex-col gap-6 md:justify-self-end md:border-l md:border-white/25 md:pl-8 lg:max-w-[18.5rem] lg:pl-10">
-                  <p className="font-serif text-[1.35rem] leading-[1.28] tracking-[-0.02em] text-white sm:text-[1.45rem] md:text-[1.55rem]">
+                <div className="mallorca-reveal mallorca-reveal-delay-2 flex max-w-[16rem] flex-col gap-4 sm:max-w-[17rem] sm:gap-5 md:justify-self-end md:border-l md:border-white/25 md:pl-8 md:gap-6 lg:max-w-[18.5rem] lg:pl-10">
+                  <p className="font-serif text-[1.15rem] leading-[1.3] tracking-[-0.02em] text-white sm:text-[1.35rem] md:text-[1.55rem]">
                     Cada mañana{" "}
                     <em className="italic text-white/95">horneamos</em>{" "}
                     para ti.
                   </p>
                   <Link
                     href="/tienda"
-                    className="group inline-flex w-fit items-center gap-3.5 text-white"
+                    className="group inline-flex w-fit items-center gap-3 text-white sm:gap-3.5"
                   >
-                    <span className="border-b border-white/50 pb-1 text-[0.7rem] font-bold uppercase tracking-[0.2em] transition-colors group-hover:border-[var(--mallorca-red)] group-hover:text-white">
+                    <span className="border-b border-white/50 pb-1 text-[0.68rem] font-bold uppercase tracking-[0.18em] transition-colors group-hover:border-[var(--mallorca-red)] group-hover:text-white sm:tracking-[0.2em]">
                       Ver la tienda
                     </span>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mallorca-red)] shadow-[0_8px_20px_rgba(212,59,43,0.35)] transition-all duration-300 group-hover:scale-105 group-hover:bg-[var(--mallorca-red-dark)]">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mallorca-red)] shadow-[0_8px_20px_rgba(212,59,43,0.35)] transition-all duration-300 group-hover:scale-105 group-hover:bg-[var(--mallorca-red-dark)] sm:h-10 sm:w-10">
                       <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </span>
                   </Link>
@@ -332,10 +332,10 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-4 pt-2">
-              <div className="flex items-center gap-3 text-xs text-white/65">
-                <ArrowDown className="h-4 w-4 animate-bounce" />
-                <span className="mallorca-kicker">Descubre Mallorca México</span>
+            <div className="flex shrink-0 items-center justify-between gap-3 pt-1 sm:gap-4 sm:pt-2">
+              <div className="flex items-center gap-2 text-xs text-white/65 sm:gap-3">
+                <ArrowDown className="h-3.5 w-3.5 animate-bounce sm:h-4 sm:w-4" />
+                <span className="mallorca-kicker text-[0.6rem] sm:text-[0.7rem]">Descubre Mallorca México</span>
               </div>
               <div className="flex items-center gap-2" role="tablist" aria-label="Imágenes del hero">
                 {HERO_SLIDES.map((slide, index) => (
@@ -474,11 +474,11 @@ export default function Home() {
               }}
               className="mt-8 md:mt-10"
             >
-              <CarouselContent className="-ml-4 sm:-ml-5 md:-ml-6">
+              <CarouselContent className="-ml-3 sm:-ml-5 md:-ml-6">
                 {featuredList.slice(0, 8).map((product) => (
                   <CarouselItem
                     key={product.id}
-                    className="basis-[82%] pl-4 sm:basis-[48%] sm:pl-5 lg:basis-1/3 lg:pl-6"
+                    className="basis-[72%] pl-3 sm:basis-[48%] sm:pl-5 md:basis-[40%] lg:basis-1/3 lg:pl-6"
                   >
                     <ProductCard
                       product={product}
@@ -912,7 +912,7 @@ export default function Home() {
             {carouselImages.map((image) => (
               <CarouselItem
                 key={image.src}
-                className="basis-[82%] pl-3 sm:basis-[48%] sm:pl-4 md:basis-[38%] md:pl-5 lg:basis-[30%]"
+                className="basis-[72%] pl-3 sm:basis-[48%] sm:pl-4 md:basis-[38%] md:pl-5 lg:basis-[30%]"
               >
                 <figure className="group relative overflow-hidden bg-[var(--mallorca-sand)]">
                   <img

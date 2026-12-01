@@ -579,7 +579,7 @@ export default function ProductDetail() {
                 <ProductCard
                   key={item.id}
                   product={item}
-                  className="h-full w-[78vw] max-w-[300px] shrink-0 snap-start md:w-[350px] md:max-w-[350px]"
+                  className="h-full w-[72vw] max-w-[280px] shrink-0 snap-start sm:max-w-[300px] md:w-[350px] md:max-w-[350px]"
                 />
               ))}
             </div>

@@ -109,16 +109,16 @@ export function ProductCard({ product, className, showBranchAvailability = false
   return (
     <article className={cn("group flex flex-col", className)}>
       <Link href={`/producto/${product.slug}`} className="block">
-        <div className="relative aspect-[4/5] overflow-hidden bg-[var(--mallorca-sand)] p-[25px]">
+        <div className="relative aspect-[3/4] overflow-hidden bg-[var(--mallorca-sand)] p-3 sm:aspect-[4/5] sm:p-5 md:p-[25px]">
           <ImageWithFallback
             src={product.imageUrl}
             alt={product.name}
-            className="mallorca-image h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.025]"
+            className="mallorca-image h-full w-full object-contain object-center transition-transform duration-700 ease-out group-hover:scale-[1.025]"
             loading="lazy"
             fallback={<div role="img" aria-label={`${product.name}: imagen no disponible`} className="flex h-full w-full items-center justify-center bg-secondary/50 text-muted-foreground"><span className="font-serif italic text-sm">Imagen no disponible</span></div>}
           />
           
-          <div className="absolute left-4 top-4 flex flex-col gap-2">
+          <div className="absolute left-2.5 top-2.5 flex flex-col gap-1.5 sm:left-4 sm:top-4 sm:gap-2">
             {product.featured && (
                 <span className="bg-[var(--mallorca-cacao)] px-2 py-1 text-[10px] uppercase tracking-widest text-white">
                 Destacado
