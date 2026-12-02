@@ -573,15 +573,16 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" />
                         <span className="line-clamp-2">{branch.address}</span>
                       </a>
-                      {branch.phone && (
+                      {(branch.whatsapp || branch.phone) && (
                         <a
-                          href={whatsappHref(branch.phone)}
+                          href={whatsappHref(branch.whatsapp || branch.phone)}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-label={`Abrir WhatsApp ${branch.phone || branch.whatsapp}`}
                           className="flex items-center gap-2 transition-colors hover:text-[var(--mallorca-red)]"
                         >
                           <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                          <span>{branch.phone}</span>
+                          <span>{branch.phone || branch.whatsapp}</span>
                         </a>
                       )}
                       {branch.email && (
