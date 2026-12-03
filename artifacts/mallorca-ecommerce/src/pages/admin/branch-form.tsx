@@ -33,8 +33,27 @@ import {
   validateImageFiles,
   type ImageAsset,
 } from "@/lib/image-upload";
-import { Loader2, Trash2, Upload, ExternalLink, Eye, ChevronDown, Copy } from "lucide-react";
+import { Loader2, Trash2, Upload, ExternalLink, Eye, ChevronDown, Copy, ArrowLeft, ArrowRight, Star } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+/** Normaliza WhatsApp MX a +52XXXXXXXXXX (alineado con el API). */
+function normalizeWhatsappInput(value?: string | null): string | null {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  let digits = trimmed.replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("521") && digits.length === 13) digits = `52${digits.slice(3)}`;
+  if (digits.length === 10) digits = `52${digits}`;
+  if (digits.startsWith("52") && digits.length === 12) return `+${digits}`;
+  return null;
+}
+
+function whatsappPreviewHref(value?: string | null): string | null {
+  const normalized = normalizeWhatsappInput(value);
+  if (!normalized) return null;
+  return `https://api.whatsapp.com/send?phone=${normalized.replace(/\D/g, "")}`;
+}
 
 const SECTIONS = [
   {
@@ -183,6 +202,7 @@ function hydrateFormFromBranch(b: Record<string, any>, primaryUserId = ""): Form
     gallery: b.gallery ?? [],
     links: b.links ?? [],
     images: b.images ?? [],
+    whatsapp: normalizeWhatsappInput(b.whatsapp) || b.whatsapp || "",
     notificationPreferences: {
       email: true,
       inApp: true,
@@ -443,13 +463,35 @@ export default function AdminBranchForm() {
       toast({ title: "Completa la calle de la dirección", variant: "destructive" });
       return;
     }
-    setSaving(true);
-
+    const normalizedWhatsapp = normalizeWhatsappInput(form.whatsapp);
+    if (form.whatsapp?.trim() && !normalizedWhatsapp) {
+      toast({
+        title: "WhatsApp inválido",
+        description: "Usa 10 dígitos o +52 seguido de 10 dígitos. Ej. +525512345678",
+        variant: "destructive",
+      });
+      return;
+    }
     const uploaded = imageAssets.filter((asset) => asset.status === "uploaded" && asset.path);
-    const imageUrl = uploaded[0]?.path || form.imageUrl || null;
-    const gallery = uploaded.length
-      ? uploaded.slice(1).map((asset) => asset.path!)
-      : form.gallery || [];
+    if (imageAssets.some((asset) => asset.status === "uploading")) {
+      toast({
+        title: "Espera a que terminen de subir las imágenes",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (imageAssets.some((asset) => asset.status === "error")) {
+      toast({
+        title: "Hay imágenes con error",
+        description: "Elimínalas o vuelve a subirlas antes de guardar.",
+        variant: "destructive",
+      });
+      return;
+    }
+    // Primera = principal; el resto = galería. Si no hay fotos, se limpian ambas.
+    const imageUrl = uploaded[0]?.path ?? null;
+    const gallery = uploaded.slice(1).map((asset) => asset.path!);
+    setSaving(true);
 
     const {
       primaryUserId,
@@ -468,6 +510,7 @@ export default function AdminBranchForm() {
       shortName: form.shortName || form.name.split(" ").slice(-1)[0],
       slug: form.slug || undefined,
       branchCode: form.branchCode?.toUpperCase(),
+      whatsapp: normalizedWhatsapp,
       whatsappDefaultMessage:
         form.whatsappDefaultMessage ||
         (form.name ? `Hola, quiero información de ${form.name}.` : undefined),
@@ -688,6 +731,29 @@ export default function AdminBranchForm() {
       const target = current.find((item) => item.id === id);
       if (target?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(target.previewUrl);
       return current.filter((item) => item.id !== id);
+    });
+  }
+
+  function moveImage(id: string, direction: -1 | 1) {
+    setImageAssets((current) => {
+      const index = current.findIndex((item) => item.id === id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= current.length) return current;
+      const next = [...current];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  }
+
+  function setImageAsPrincipal(id: string) {
+    setImageAssets((current) => {
+      const index = current.findIndex((item) => item.id === id);
+      if (index <= 0) return current;
+      const next = [...current];
+      const [item] = next.splice(index, 1);
+      next.unshift(item);
+      return next;
     });
   }
 
@@ -984,14 +1050,47 @@ export default function AdminBranchForm() {
                           onChange={(e) => set("phone", e.target.value)}
                         />,
                       )}
-                      {field(
-                        "WhatsApp",
-                        <Input
-                          value={form.whatsapp || ""}
-                          onChange={(e) => set("whatsapp", e.target.value)}
-                          placeholder="+525512345678"
-                        />,
-                      )}
+                      <div className="space-y-1.5">
+                        {field(
+                          "WhatsApp",
+                          <Input
+                            value={form.whatsapp || ""}
+                            onChange={(e) => set("whatsapp", e.target.value)}
+                            onBlur={() => {
+                              const normalized = normalizeWhatsappInput(form.whatsapp);
+                              if (normalized) set("whatsapp", normalized);
+                            }}
+                            inputMode="tel"
+                            autoComplete="tel"
+                            placeholder="+525512345678"
+                            aria-invalid={Boolean(form.whatsapp?.trim() && !normalizeWhatsappInput(form.whatsapp))}
+                            className={cn(
+                              form.whatsapp?.trim() && !normalizeWhatsappInput(form.whatsapp)
+                                ? "border-destructive focus-visible:ring-destructive"
+                                : undefined,
+                            )}
+                          />,
+                        )}
+                        <p className="text-[11px] leading-snug text-muted-foreground">
+                          Formato MX: 10 dígitos o +52 + 10 dígitos. Se guarda como +52XXXXXXXXXX.
+                        </p>
+                        {form.whatsapp?.trim() && !normalizeWhatsappInput(form.whatsapp) ? (
+                          <p className="text-[11px] font-medium text-destructive">
+                            Número inválido. Ej. 5512345678 o +525512345678
+                          </p>
+                        ) : null}
+                        {whatsappPreviewHref(form.whatsapp) ? (
+                          <a
+                            href={whatsappPreviewHref(form.whatsapp)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                          >
+                            Probar enlace de WhatsApp
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : null}
+                      </div>
                       <div className="sm:col-span-2 lg:col-span-1">
                         {field(
                           "Correo *",
@@ -1466,7 +1565,7 @@ export default function AdminBranchForm() {
                         Imágenes
                       </h3>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        La primera imagen es la foto principal; las demás aparecen en la galería de la sucursal.
+                        La primera imagen es la foto principal; las demás aparecen en la galería. Usa las flechas o “Principal” para reordenar antes de guardar.
                       </p>
                     </div>
                     <label
@@ -1495,20 +1594,65 @@ export default function AdminBranchForm() {
                     {imageAssets.length > 0 && (
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         {imageAssets.map((asset, index) => (
-                          <div key={asset.id} className="group relative overflow-hidden rounded-lg border border-border bg-background">
+                          <div
+                            key={asset.id}
+                            className={cn(
+                              "group relative overflow-hidden rounded-lg border bg-background",
+                              index === 0 ? "border-primary/50 ring-1 ring-primary/20" : "border-border",
+                            )}
+                          >
                             <img src={asset.previewUrl} alt={asset.fileName} className="aspect-[4/3] w-full object-cover" />
-                            <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
-                              <span className="truncate font-medium">
-                                {index === 0 ? "Principal" : `Galería ${index}`}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label="Eliminar imagen"
-                                className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
-                                onClick={() => removeImage(asset.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                            <div className="space-y-1.5 px-2.5 py-2">
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="truncate font-medium">
+                                  {index === 0 ? "Principal" : `Galería ${index}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Eliminar imagen"
+                                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                                  onClick={() => removeImage(asset.id)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  aria-label="Mover a la izquierda"
+                                  disabled={index === 0 || asset.status !== "uploaded"}
+                                  onClick={() => moveImage(asset.id, -1)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded border border-border text-muted-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  <ArrowLeft className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Mover a la derecha"
+                                  disabled={index === imageAssets.length - 1 || asset.status !== "uploaded"}
+                                  onClick={() => moveImage(asset.id, 1)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded border border-border text-muted-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </button>
+                                {index > 0 ? (
+                                  <button
+                                    type="button"
+                                    aria-label="Marcar como principal"
+                                    disabled={asset.status !== "uploaded"}
+                                    onClick={() => setImageAsPrincipal(asset.id)}
+                                    className="ml-auto inline-flex h-7 items-center gap-1 rounded border border-border px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                                  >
+                                    <Star className="h-3 w-3" />
+                                    Principal
+                                  </button>
+                                ) : (
+                                  <span className="ml-auto inline-flex h-7 items-center gap-1 rounded bg-primary/10 px-2 text-[10px] font-medium text-primary">
+                                    <Star className="h-3 w-3 fill-current" />
+                                    Activa
+                                  </span>
+                                )}
+                              </div>
                             </div>
                             {asset.status === "uploading" && (
                               <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-xs font-medium text-white">

@@ -59,23 +59,42 @@ export function syncStatusFields(input: {
   return { status: "active", active: true };
 }
 
+/**
+ * Normaliza WhatsApp MX a formato E.164: +52XXXXXXXXXX (12 dígitos tras el +).
+ * Acepta: 10 dígitos locales, 52 + 10, +52 + 10, o 521 + 10 (legacy).
+ */
 export function normalizeWhatsapp(value?: string | null): string | null {
-  if (!value) return null;
-  const digits = value.replace(/[^\d+]/g, "");
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+
+  let digits = trimmed.replace(/\D/g, "");
   if (!digits) return null;
-  if (digits.startsWith("+")) return digits;
-  if (digits.startsWith("52") && digits.length >= 12) return `+${digits}`;
-  if (digits.length === 10) return `+52${digits}`;
-  return digits.startsWith("+") ? digits : `+${digits}`;
+
+  // Legacy MX mobile prefix 521 → 52 + 10 dígitos nacionales
+  if (digits.startsWith("521") && digits.length === 13) {
+    digits = `52${digits.slice(3)}`;
+  }
+
+  if (digits.length === 10) {
+    digits = `52${digits}`;
+  }
+
+  // México: 52 + 10 dígitos nacionales = 12
+  if (digits.startsWith("52") && digits.length === 12) {
+    return `+${digits}`;
+  }
+
+  return null;
 }
 
 export function whatsappUrl(number?: string | null, message?: string | null): string | null {
   const normalized = normalizeWhatsapp(number);
   if (!normalized) return null;
   const digits = normalized.replace(/\D/g, "");
-  const base = `https://wa.me/${digits}`;
+  const base = `https://api.whatsapp.com/send?phone=${digits}`;
   if (!message?.trim()) return base;
-  return `${base}?text=${encodeURIComponent(message.trim())}`;
+  return `${base}&text=${encodeURIComponent(message.trim())}`;
 }
 
 export function slugifyBranch(input: string): string {

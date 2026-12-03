@@ -2015,7 +2015,14 @@ const branchUpdateSchema = z.object({
   placeId: z.string().nullable().optional(),
   phone: z.string().min(1).optional(),
   secondaryPhone: z.string().nullable().optional(),
-  whatsapp: z.string().nullable().optional(),
+  whatsapp: z
+    .string()
+    .nullable()
+    .optional()
+    .refine(
+      (value) => value == null || value.trim() === "" || normalizeWhatsapp(value) != null,
+      "WhatsApp inválido. Usa 10 dígitos o +52 seguido de 10 dígitos (ej. +525512345678).",
+    ),
   whatsappDefaultMessage: z.string().nullable().optional(),
   email: z.string().email().optional(),
   ordersEmail: emailOrNull,

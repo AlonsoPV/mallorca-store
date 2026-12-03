@@ -9,7 +9,7 @@ import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/com
 import { ImageWithFallback } from "@/components/image-with-fallback";
 import { formatBranchPostalLines } from "@/lib/availability-copy";
 import { cn } from "@/lib/utils";
-import { branchGalleryFallback, branchImageFor, branchLocalImage } from "@/lib/store-media";
+import { branchGalleryFallback, branchGalleryFor, branchImageFor, branchLocalImage } from "@/lib/store-media";
 import { branchLinks } from "@/lib/branch-links";
 import { PageSeo } from "@/components/seo/page-seo";
 import { SITE_NAME_SHORT } from "@/lib/seo";
@@ -107,16 +107,20 @@ export default function BranchDetail() {
   const links = branchLinks(branch);
   const reservationLinks = links.filter((link) => link.kind !== "instagram");
   const instagramLink = links.find((link) => link.kind === "instagram");
-  const whatsappHref = branch.whatsapp
-    ? `https://wa.me/${branch.whatsapp.replace(/\D/g, "")}${
-        (branch as any).whatsappDefaultMessage
-          ? `?text=${encodeURIComponent((branch as any).whatsappDefaultMessage)}`
-          : ""
-      }`
-    : null;
-  const gallery = Array.isArray(branch.gallery)
-    ? branch.gallery.filter((url) => typeof url === "string" && url.trim().length > 0)
-    : [];
+  const whatsappHref = (() => {
+    if (!branch.whatsapp) return null;
+    let digits = branch.whatsapp.replace(/\D/g, "");
+    if (!digits) return null;
+    if (digits.startsWith("521") && digits.length === 13) digits = `52${digits.slice(3)}`;
+    if (digits.length === 10) digits = `52${digits}`;
+    const message = (branch as { whatsappDefaultMessage?: string | null }).whatsappDefaultMessage?.trim();
+    const base = `https://api.whatsapp.com/send?phone=${digits}`;
+    return message ? `${base}&text=${encodeURIComponent(message)}` : base;
+  })();
+  const gallery = branchGalleryFor(
+    branch.slug,
+    Array.isArray(branch.gallery) ? branch.gallery : [],
+  );
   const heroImage = branchImageFor(branch.slug, branch.imageUrl);
   const addressLines = formatBranchPostalLines(branch);
   const [streetLine, ...restLines] = addressLines;
@@ -370,30 +374,39 @@ export default function BranchDetail() {
                       </div>
                     ) : null}
 
-                    <div className="grid grid-cols-2 border-t border-border">
-                      {[
-                        { label: "Recolección", available: branch.pickupAvailable },
-                        { label: "Entrega", available: branch.deliveryAvailable },
-                      ].map((service, index) => (
+                    {(() => {
+                      const activeServices = [
+                        branch.pickupAvailable ? { label: "Recolección" } : null,
+                        branch.deliveryAvailable ? { label: "Entrega" } : null,
+                      ].filter((service): service is { label: string } => service != null);
+                      if (activeServices.length === 0) return null;
+                      return (
                         <div
-                          key={service.label}
-                          className={cn("px-6 py-4 sm:px-7", index === 0 && "border-r border-border")}
+                          className={cn(
+                            "grid border-t border-border",
+                            activeServices.length > 1 ? "grid-cols-2" : "grid-cols-1",
+                          )}
                         >
-                          <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                            {service.label}
-                          </span>
-                          <span className="mt-1.5 flex items-center gap-2 text-sm font-medium">
-                            <span
+                          {activeServices.map((service, index) => (
+                            <div
+                              key={service.label}
                               className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                service.available ? "bg-[var(--mallorca-olive)]" : "bg-muted-foreground/35",
+                                "px-6 py-4 sm:px-7",
+                                activeServices.length > 1 && index === 0 && "border-r border-border",
                               )}
-                            />
-                            {service.available ? "Disponible" : "No disponible"}
-                          </span>
+                            >
+                              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                                {service.label}
+                              </span>
+                              <span className="mt-1.5 flex items-center gap-2 text-sm font-medium">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[var(--mallorca-olive)]" />
+                                Disponible
+                              </span>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })()}
 
                     {reservationLinks.length > 0 ? (
                       <div className="space-y-2.5 border-t border-border p-6 sm:p-7">

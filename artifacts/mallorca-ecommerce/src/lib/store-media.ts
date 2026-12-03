@@ -222,9 +222,11 @@ export function branchLocalImage(slug: string) {
   return storeBranchImages[slug] || storeSeasonalFallback;
 }
 
-/** Prefer curated local photos for known branches; otherwise use the API image. */
+/** Prefer admin-configured image; fall back to curated local photo for known branches. */
 export function branchImageFor(slug: string, configured?: string | null) {
-  return storeBranchImages[slug] || configured || storeSeasonalFallback;
+  const configuredUrl = typeof configured === "string" ? configured.trim() : "";
+  if (configuredUrl) return configuredUrl;
+  return storeBranchImages[slug] || storeSeasonalFallback;
 }
 
 export function branchGalleryFallback(slug: string, index = 0) {
@@ -232,7 +234,9 @@ export function branchGalleryFallback(slug: string, index = 0) {
   return curated?.[index] || curated?.[0] || branchLocalImage(slug);
 }
 
-/** Prefer curated local gallery for known branches; otherwise use the API gallery. */
+/** Prefer admin-configured gallery; fall back to curated local gallery. */
 export function branchGalleryFor(slug: string, configured: string[] = []) {
-  return storeBranchGalleries[slug] ?? configured;
+  const cleaned = configured.filter((url) => typeof url === "string" && url.trim().length > 0);
+  if (cleaned.length > 0) return cleaned;
+  return storeBranchGalleries[slug] ?? [];
 }

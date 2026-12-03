@@ -64,11 +64,15 @@ function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
+const CUSTOMER_CARE_WHATSAPP = "525611102371";
+
 function whatsappHref(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (!digits) return "https://wa.me/";
-  const withCountry = digits.startsWith("52") ? digits : `52${digits}`;
-  return `https://wa.me/${withCountry}`;
+  let digits = phone.replace(/\D/g, "");
+  if (!digits) return "https://api.whatsapp.com/send";
+  if (digits.startsWith("521") && digits.length === 13) digits = `52${digits.slice(3)}`;
+  if (digits.length === 10) digits = `52${digits}`;
+  // api.whatsapp.com abre la app en móvil y WhatsApp Web en escritorio.
+  return `https://api.whatsapp.com/send?phone=${digits}`;
 }
 
 export function StoreLayout({ children }: { children: ReactNode }) {
@@ -490,9 +494,10 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                   </li>
                   <li>
                     <a
-                      href="https://wa.me/525611102371"
+                      href={whatsappHref(CUSTOMER_CARE_WHATSAPP)}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label="Abrir WhatsApp 56 1110 2371"
                       className="inline-flex items-center gap-2.5 transition-colors hover:text-[var(--mallorca-red)]"
                     >
                       <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-white/45" />
@@ -653,7 +658,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
             </button>
             {[
               {
-                href: "https://wa.me/525611102371",
+                href: whatsappHref(CUSTOMER_CARE_WHATSAPP),
                 label: "Escríbenos",
                 aria: "Escríbenos por WhatsApp al 56 1110 2371",
                 icon: WhatsAppIcon,

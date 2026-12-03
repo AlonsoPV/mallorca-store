@@ -158,7 +158,7 @@ function branch(id, name, slug, shortName, neighborhood) {
     latitude: 19.43,
     longitude: -99.2,
     phone: "5550000000",
-    whatsapp: "525550000000",
+    whatsapp: "+525550000000",
     email: `${slug}@mallorca.local`,
     mapsUrl: "https://maps.google.com",
     openTableUrl: null,
@@ -1909,15 +1909,30 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  function normalizeMockWhatsapp(value) {
+    if (value == null || String(value).trim() === "") return null;
+    let digits = String(value).replace(/\D/g, "");
+    if (!digits) return null;
+    if (digits.startsWith("521") && digits.length === 13) digits = `52${digits.slice(3)}`;
+    if (digits.length === 10) digits = `52${digits}`;
+    if (digits.startsWith("52") && digits.length === 12) return `+${digits}`;
+    return null;
+  }
+
   if (req.method === "POST" && path === "/api/admin/branches") {
     if (!requireLocalAuth(req, res)) return;
     readJson(req)
       .then((body) => {
+        if (body?.whatsapp != null && String(body.whatsapp).trim() !== "" && !normalizeMockWhatsapp(body.whatsapp)) {
+          send(res, 400, { error: "WhatsApp inválido. Usa 10 dígitos o +52 seguido de 10 dígitos (ej. +525512345678)." });
+          return;
+        }
         const id = Math.max(0, ...branches.map((b) => b.id)) + 1;
         const created = {
           ...branch(id, body.name || `Sucursal ${id}`, body.slug || `sucursal-${id}`, body.shortName || body.name || `S${id}`, body.neighborhood || "Centro"),
           ...body,
           id,
+          whatsapp: body.whatsapp !== undefined ? normalizeMockWhatsapp(body.whatsapp) : "+525550000000",
           branchCode: (body.branchCode || `B${id}`).toUpperCase(),
           status: body.status || "inactive",
           active: (body.status || "inactive") === "active",
@@ -2028,11 +2043,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "PATCH") {
       readJson(req)
         .then((body) => {
+          if (body?.whatsapp != null && String(body.whatsapp).trim() !== "" && !normalizeMockWhatsapp(body.whatsapp)) {
+            send(res, 400, { error: "WhatsApp inválido. Usa 10 dígitos o +52 seguido de 10 dígitos (ej. +525512345678)." });
+            return;
+          }
           const prev = branches[idx];
           const next = {
             ...prev,
             ...body,
             id,
+            ...(body.whatsapp !== undefined
+              ? { whatsapp: normalizeMockWhatsapp(body.whatsapp) }
+              : {}),
             active: (body.status ?? prev.status) === "active",
           };
           const hasStructured =
