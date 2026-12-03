@@ -5,7 +5,12 @@ import {
   sendReceiptEmail,
   smtpConfigured,
 } from "../../order-email-transport.mjs";
-import { getMailboxCatalog, loadStoredMailboxes, mailboxSendConfig } from "./mailboxes";
+import {
+  getMailboxCatalog,
+  loadStoredMailboxes,
+  mailboxSendConfig,
+  resolveBranchNoticeRecipients,
+} from "./mailboxes";
 import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import {
@@ -72,30 +77,45 @@ export async function enqueueOrderEmails(tx: Tx, order: any, branch: any) {
       .from(orderItemsTable)
       .where(eq(orderItemsTable.orderId, order.id));
     const receipt = receiptSnapshot({ ...order, items }, branch);
-    const recipient = await branchRecipient(tx, order.branchId);
-    await tx
-      .insert(orderEmailJobsTable)
-      .values([
-        {
-          id: crypto.randomUUID(),
-          orderId: order.id,
-          audience: "customer",
-          recipient: order.customerEmail.trim().toLowerCase(),
-          payload: {
-            receipt,
-            guestAccessToken: order.guestAccessToken,
-            branchId: order.branchId,
-          },
+    const responsible = await branchRecipient(tx, order.branchId);
+    const storedMailboxes = await loadStoredMailboxes();
+    const branchRecipients = resolveBranchNoticeRecipients(storedMailboxes, responsible);
+    const jobs = [
+      {
+        id: crypto.randomUUID(),
+        orderId: order.id,
+        audience: "customer" as const,
+        recipient: order.customerEmail.trim().toLowerCase(),
+        payload: {
+          receipt,
+          guestAccessToken: order.guestAccessToken,
+          branchId: order.branchId,
         },
-        {
-          id: crypto.randomUUID(),
-          orderId: order.id,
-          audience: "branch",
-          recipient,
-          payload: { receipt, branchId: order.branchId },
+      },
+    ];
+    if (branchRecipients.length > 0) {
+      jobs.push({
+        id: crypto.randomUUID(),
+        orderId: order.id,
+        audience: "branch" as const,
+        recipient: branchRecipients.join(","),
+        payload: {
+          receipt,
+          branchId: order.branchId,
+          recipients: branchRecipients,
         },
-      ])
-      .onConflictDoNothing();
+      });
+    } else {
+      logger.warn(
+        {
+          event: "order_email_branch_recipients_missing",
+          orderId: order?.id,
+          branchId: order?.branchId,
+        },
+        "No branch notice recipients configured (responsible/general)",
+      );
+    }
+    await tx.insert(orderEmailJobsTable).values(jobs).onConflictDoNothing();
   } catch (error) {
     logger.warn(
       {
@@ -173,16 +193,30 @@ export async function processOrderEmails() {
       if (!job) break;
       let attempted = false;
       try {
-        let recipient = job.recipient;
-        if (!recipient && job.audience === "branch")
-          recipient = await branchRecipient(db, job.payload.branchId);
-        if (!recipient) {
+        let recipients: string[] = [];
+        if (Array.isArray(job.payload?.recipients)) {
+          recipients = job.payload.recipients
+            .map((value: unknown) => String(value || "").trim().toLowerCase())
+            .filter(Boolean);
+        } else if (job.recipient) {
+          recipients = String(job.recipient)
+            .split(",")
+            .map((value: string) => value.trim().toLowerCase())
+            .filter(Boolean);
+        }
+        if (!recipients.length && job.audience === "branch") {
+          const responsible = await branchRecipient(db, job.payload.branchId);
+          const storedForRouting = await loadStoredMailboxes();
+          recipients = resolveBranchNoticeRecipients(storedForRouting, responsible);
+        }
+        if (!recipients.length) {
           await pool.query(
-            "UPDATE order_email_jobs SET status = 'pending', last_error = 'BRANCH_RESPONSIBLE_MISSING', next_attempt_at = now() + interval '10 minutes' WHERE id = $1",
+            "UPDATE order_email_jobs SET status = 'pending', last_error = 'BRANCH_RECIPIENTS_MISSING', next_attempt_at = now() + interval '10 minutes' WHERE id = $1",
             [job.id],
           );
           continue;
         }
+        const recipient = recipients.join(",");
         let payload = job.send_payload;
         const storedMailboxes = await loadStoredMailboxes();
         const mailbox = mailboxSendConfig(job.audience, storedMailboxes);
@@ -195,7 +229,7 @@ export async function processOrderEmails() {
           const replyTo = mailbox?.replyTo || emailReplyTo(job.audience);
           payload = {
             from: mailbox?.from || emailFromAddress(job.audience),
-            to: [recipient],
+            to: recipients,
             ...(replyTo ? { reply_to: replyTo } : {}),
             ...(await buildOrderEmail(
               job.payload.receipt,

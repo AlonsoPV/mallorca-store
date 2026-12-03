@@ -1416,7 +1416,21 @@ router.put("/admin/mailboxes/:role", async (req, res): Promise<void> => {
   const parsed = parseMailboxUpdate(req.body);
   if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
   try {
-    res.json(await upsertMailbox(role, parsed.data));
+    const data = { ...parsed.data };
+    // Bolsa: el address es el destinatario.
+    if (role === "careers" && !data.recipientAddress) {
+      data.recipientAddress = data.address;
+    }
+    // Contacto / careers no requieren address SMTP obligatorio vacío-fallido.
+    if ((role === "careers" || role === "contact") && !data.address) {
+      res.status(400).json({ error: "Invalid address" });
+      return;
+    }
+    if (role !== "careers" && role !== "contact" && !data.address) {
+      res.status(400).json({ error: "Invalid address" });
+      return;
+    }
+    res.json(await upsertMailbox(role, data));
   } catch (error) {
     if (error instanceof MissingSecretsKeyError) {
       res.status(503).json({

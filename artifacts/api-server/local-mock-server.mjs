@@ -2684,6 +2684,18 @@ const server = http.createServer(async (req, res) => {
           passwordEncrypted: parsed.data.password
             ? encryptMailboxSecret(parsed.data.password)
             : existing.passwordEncrypted || null,
+          recipientAddress:
+            parsed.data.recipientAddress !== undefined
+              ? parsed.data.recipientAddress
+              : existing.recipientAddress ?? null,
+          includeBranchResponsible:
+            parsed.data.includeBranchResponsible !== undefined
+              ? parsed.data.includeBranchResponsible
+              : existing.includeBranchResponsible ?? true,
+          notifyGeneralEmail:
+            parsed.data.notifyGeneralEmail !== undefined
+              ? parsed.data.notifyGeneralEmail
+              : existing.notifyGeneralEmail ?? true,
         });
         send(res, 200, mailboxCatalog());
       })

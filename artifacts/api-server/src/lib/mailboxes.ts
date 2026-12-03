@@ -32,8 +32,17 @@ CREATE TABLE IF NOT EXISTS mailboxes (
   smtp_port integer NOT NULL DEFAULT 465,
   smtp_secure boolean NOT NULL DEFAULT true,
   enabled boolean NOT NULL DEFAULT true,
+  recipient_address text,
+  include_branch_responsible boolean NOT NULL DEFAULT true,
+  notify_general_email boolean NOT NULL DEFAULT true,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+`;
+
+const MAILBOXES_COLUMNS_SQL = `
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS recipient_address text;
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS include_branch_responsible boolean NOT NULL DEFAULT true;
+ALTER TABLE mailboxes ADD COLUMN IF NOT EXISTS notify_general_email boolean NOT NULL DEFAULT true;
 `;
 
 function isMissingMailboxesTable(error: unknown) {
@@ -42,6 +51,7 @@ function isMissingMailboxesTable(error: unknown) {
 
 async function ensureMailboxesTable() {
   await pool.query(MAILBOXES_TABLE_SQL);
+  await pool.query(MAILBOXES_COLUMNS_SQL);
 }
 
 export type StoredMailbox = typeof mailboxesTable.$inferSelect;
@@ -86,6 +96,9 @@ function envMailboxSeeds(env: NodeJS.ProcessEnv = process.env) {
       displayName: parseFromDisplayName(branchFrom),
       smtpUser: branchAuth.user,
       passwordConfigured: Boolean(branchAuth.pass),
+      recipientAddress: extractEmailAddress(env.BRANCH_GENERAL_EMAIL),
+      includeBranchResponsible: true,
+      notifyGeneralEmail: true,
     },
     {
       role: "contact" as const,
@@ -98,6 +111,7 @@ function envMailboxSeeds(env: NodeJS.ProcessEnv = process.env) {
 
 export async function loadStoredMailboxes(): Promise<StoredMailbox[]> {
   try {
+    await ensureMailboxesTable();
     return await db.select().from(mailboxesTable);
   } catch (error) {
     if (!isMissingMailboxesTable(error)) {
@@ -203,6 +217,19 @@ async function writeMailbox(role: MailboxRole, input: MailboxUpdateInput) {
   const passwordEncrypted = input.password
     ? encryptSecret(input.password)
     : existing?.passwordEncrypted ?? null;
+  const recipientAddress =
+    input.recipientAddress !== undefined
+      ? input.recipientAddress
+      : existing?.recipientAddress ?? null;
+  const includeBranchResponsible =
+    input.includeBranchResponsible !== undefined
+      ? input.includeBranchResponsible
+      : existing?.includeBranchResponsible ?? true;
+  const notifyGeneralEmail =
+    input.notifyGeneralEmail !== undefined
+      ? input.notifyGeneralEmail
+      : existing?.notifyGeneralEmail ?? true;
+
   await db
     .insert(mailboxesTable)
     .values({
@@ -215,6 +242,9 @@ async function writeMailbox(role: MailboxRole, input: MailboxUpdateInput) {
       smtpPort: input.smtpPort,
       smtpSecure: input.smtpSecure,
       enabled: true,
+      recipientAddress,
+      includeBranchResponsible,
+      notifyGeneralEmail,
     })
     .onConflictDoUpdate({
       target: mailboxesTable.role,
@@ -227,6 +257,9 @@ async function writeMailbox(role: MailboxRole, input: MailboxUpdateInput) {
         smtpPort: input.smtpPort,
         smtpSecure: input.smtpSecure,
         enabled: true,
+        recipientAddress,
+        includeBranchResponsible,
+        notifyGeneralEmail,
         updatedAt: new Date(),
       },
     });
@@ -237,8 +270,10 @@ export function resolveCareersRecipient(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
   const careers = rows.find((item) => item.role === "careers" && item.enabled);
-  const careersAddr = extractEmailAddress(careers?.address);
-  if (careersAddr) return careersAddr;
+  const careersRecipient =
+    extractEmailAddress(careers?.recipientAddress) ||
+    extractEmailAddress(careers?.address);
+  if (careersRecipient) return careersRecipient;
   const envAddr = extractEmailAddress(env.CAREERS_EMAIL);
   if (envAddr) return envAddr;
   const contact = rows.find((item) => item.role === "contact" && item.enabled);
@@ -247,11 +282,31 @@ export function resolveCareersRecipient(
   return "atencionacliente@pasteleria-mallorca.mx";
 }
 
+export function resolveBranchNoticeRecipients(
+  rows: StoredMailbox[],
+  responsibleEmail: string | null | undefined,
+): string[] {
+  const branch = rows.find((item) => item.role === "branch" && item.enabled !== false);
+  const includeResponsible = branch?.includeBranchResponsible !== false;
+  const notifyGeneral = branch?.notifyGeneralEmail !== false;
+  const general = extractEmailAddress(branch?.recipientAddress);
+  const recipients = new Set<string>();
+  if (includeResponsible) {
+    const responsible = extractEmailAddress(responsibleEmail);
+    if (responsible) recipients.add(responsible.toLowerCase());
+  }
+  if (notifyGeneral && general) {
+    recipients.add(general.toLowerCase());
+  }
+  return [...recipients];
+}
+
 export async function upsertMailbox(
   role: MailboxRole,
   input: MailboxUpdateInput,
 ): Promise<MailboxCatalog> {
   try {
+    await ensureMailboxesTable();
     await writeMailbox(role, input);
   } catch (error) {
     if (!isMissingMailboxesTable(error)) throw error;

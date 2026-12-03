@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BriefcaseBusiness, Pencil, Plus } from "lucide-react";
 import { customFetch } from "@workspace/api-client-react";
@@ -7,15 +7,10 @@ import {
   AdminLoading,
   AdminPageHeader,
   AdminPageShell,
-  AdminTable,
-  AdminTableBody,
-  AdminTableCell,
-  AdminTableHead,
-  AdminTableHeader,
-  AdminTableRow,
 } from "@/components/admin";
 import { AdminLayout } from "@/components/layout/admin-layout";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -50,6 +45,10 @@ type PublicMailbox = {
   smtpSecure: boolean;
   passwordConfigured: boolean;
   configured: boolean;
+  recipientMode?: "customer_order" | "branch_notice" | "manual" | "reply_to" | "sender_only";
+  recipientAddress?: string;
+  includeBranchResponsible?: boolean;
+  notifyGeneralEmail?: boolean;
 };
 
 type MailboxCatalog = {
@@ -60,38 +59,43 @@ type MailboxCatalog = {
   mailboxes: PublicMailbox[];
 };
 
-const PURPOSES: {
+const FLOW_CARDS: {
   role: MailboxRole;
   title: string;
-  hint: string;
+  senderHint: string;
+  recipientHint: string;
   example: string;
   needsPassword: boolean;
 }[] = [
   {
     role: "system",
     title: "Sistema / desarrollo",
-    hint: "Correo de la tienda para recuperación de contraseña y avisos internos.",
+    senderHint: "Remitente SMTP para recuperación de contraseña y avisos internos.",
+    recipientHint: "No tiene destinatario fijo: el correo llega al usuario que solicita el reset.",
     example: "mallorcasistema@emotionsites.com",
     needsPassword: true,
   },
   {
     role: "customer",
     title: "Pedidos al cliente",
-    hint: "Envía el comprobante después de comprar.",
+    senderHint: "Remitente del comprobante de compra.",
+    recipientHint: "Destinatario automático: el correo del cliente en el pedido.",
     example: "pedidos@tu-dominio",
     needsPassword: true,
   },
   {
     role: "branch",
     title: "Avisos a sucursal",
-    hint: "Avisa al responsable. Debe ser distinto al de pedidos.",
+    senderHint: "Remitente del aviso interno de pedido nuevo.",
+    recipientHint: "Puedes combinar el responsable de sucursal (definido en Sucursales) y un correo general.",
     example: "sucursal@tu-dominio",
     needsPassword: true,
   },
   {
     role: "contact",
     title: "Respuestas del cliente",
-    hint: "El cliente escribe a esta dirección. Sin contraseña SMTP.",
+    senderHint: "No envía; se usa como Reply-To para que el cliente pueda responder.",
+    recipientHint: "Dirección visible para respuestas del cliente.",
     example: "contacto@tu-dominio",
     needsPassword: false,
   },
@@ -104,6 +108,9 @@ type FormState = {
   password: string;
   smtpHost: string;
   smtpPort: string;
+  recipientAddress: string;
+  includeBranchResponsible: boolean;
+  notifyGeneralEmail: boolean;
 };
 
 const emptyForm = (role: MailboxRole = "system"): FormState => ({
@@ -113,10 +120,30 @@ const emptyForm = (role: MailboxRole = "system"): FormState => ({
   password: "",
   smtpHost: "smtp.hostinger.com",
   smtpPort: "465",
+  recipientAddress: "",
+  includeBranchResponsible: true,
+  notifyGeneralEmail: true,
 });
 
 function errorMessage(error: unknown) {
   return sanitizeErrorCopy(error, "No se pudo guardar el correo.");
+}
+
+function recipientSummary(row: PublicMailbox | undefined, role: MailboxRole) {
+  if (role === "customer") return "Cliente del pedido (automático)";
+  if (role === "contact") return row?.address || "Sin configurar";
+  if (role === "careers") return row?.recipientAddress || row?.address || "Por defecto / contacto";
+  if (role === "branch") {
+    const parts: string[] = [];
+    if (row?.includeBranchResponsible !== false) parts.push("Responsable de sucursal");
+    if (row?.notifyGeneralEmail !== false && row?.recipientAddress) {
+      parts.push(row.recipientAddress);
+    } else if (row?.notifyGeneralEmail !== false) {
+      parts.push("Correo general (sin definir)");
+    }
+    return parts.length ? parts.join(" · ") : "Ningún destinatario activo";
+  }
+  return "Según el caso";
 }
 
 export default function AdminMailboxes() {
@@ -133,7 +160,7 @@ export default function AdminMailboxes() {
   const [open, setOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
-  const purpose = PURPOSES.find((item) => item.role === form.role)!;
+  const purpose = FLOW_CARDS.find((item) => item.role === form.role) ?? FLOW_CARDS[0];
   const current = byRole[form.role];
 
   const save = useMutation({
@@ -148,20 +175,23 @@ export default function AdminMailboxes() {
           password: form.password.trim() || null,
           smtpHost: form.smtpHost.trim() || "smtp.hostinger.com",
           smtpPort: Number(form.smtpPort) || 465,
+          recipientAddress: form.recipientAddress.trim() || null,
+          includeBranchResponsible: form.includeBranchResponsible,
+          notifyGeneralEmail: form.notifyGeneralEmail,
         }),
       }),
     onSuccess: (result) => {
       queryClient.setQueryData(MAILBOXES_KEY, result);
       setOpen(false);
-      toast({ title: "Correo de Hostinger guardado" });
+      toast({ title: "Configuración de correo guardada" });
     },
     onError: (error) => {
       toast({ title: errorMessage(error), variant: "notice" });
     },
   });
 
-  function openAdd(role?: MailboxRole) {
-    const selected = role ?? PURPOSES.find((item) => !byRole[item.role]?.configured)?.role ?? "system";
+  function openEdit(role?: MailboxRole) {
+    const selected = role ?? FLOW_CARDS.find((item) => !byRole[item.role]?.configured)?.role ?? "system";
     const row = byRole[selected];
     const defaults = emptyForm(selected);
     setForm({
@@ -171,6 +201,9 @@ export default function AdminMailboxes() {
       password: "",
       smtpHost: row?.smtpHost ?? defaults.smtpHost,
       smtpPort: String(row?.smtpPort ?? defaults.smtpPort),
+      recipientAddress: row?.recipientAddress || "",
+      includeBranchResponsible: row?.includeBranchResponsible !== false,
+      notifyGeneralEmail: row?.notifyGeneralEmail !== false,
     });
     setAdvanced(false);
     setOpen(true);
@@ -180,10 +213,10 @@ export default function AdminMailboxes() {
   const careersMailbox = byRole.careers;
 
   useEffect(() => {
-    if (careersMailbox?.address) {
-      setCareersEmail(careersMailbox.address);
+    if (careersMailbox?.recipientAddress || careersMailbox?.address) {
+      setCareersEmail(careersMailbox.recipientAddress || careersMailbox.address);
     }
-  }, [careersMailbox?.address]);
+  }, [careersMailbox?.address, careersMailbox?.recipientAddress]);
 
   const saveCareers = useMutation({
     mutationFn: async () => {
@@ -194,12 +227,13 @@ export default function AdminMailboxes() {
         body: JSON.stringify({
           address,
           displayName: "Bolsa de Trabajo",
+          recipientAddress: address,
         }),
       });
     },
     onSuccess: (next) => {
       queryClient.setQueryData(MAILBOXES_KEY, next);
-      toast({ title: "Correo de Bolsa de trabajo guardado" });
+      toast({ title: "Destinatario de Bolsa de trabajo guardado" });
     },
     onError: (err) => {
       toast({
@@ -210,7 +244,7 @@ export default function AdminMailboxes() {
     },
   });
 
-  function submitCareers(event: React.FormEvent) {
+  function submitCareers(event: FormEvent) {
     event.preventDefault();
     if (!careersEmail.trim().includes("@")) {
       toast({ title: "Escribe un correo válido", variant: "destructive" });
@@ -221,11 +255,37 @@ export default function AdminMailboxes() {
 
   function submit() {
     if (!form.address.includes("@")) {
-      toast({ title: "Escribe el correo completo de Hostinger", variant: "destructive" });
+      toast({ title: "Escribe el correo completo del remitente", variant: "destructive" });
       return;
     }
     if (purpose.needsPassword && !form.password.trim() && !current?.passwordConfigured) {
       toast({ title: "Pega la contraseña del buzón en Hostinger", variant: "destructive" });
+      return;
+    }
+    if (
+      form.role === "branch" &&
+      form.notifyGeneralEmail &&
+      form.recipientAddress.trim() &&
+      !form.recipientAddress.includes("@")
+    ) {
+      toast({ title: "El correo general no es válido", variant: "destructive" });
+      return;
+    }
+    if (form.role === "branch" && !form.includeBranchResponsible && !form.notifyGeneralEmail) {
+      toast({
+        title: "Activa al menos un destinatario",
+        description: "Responsable de sucursal y/o correo general.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (
+      form.role === "branch" &&
+      form.notifyGeneralEmail &&
+      !form.recipientAddress.trim() &&
+      !form.includeBranchResponsible
+    ) {
+      toast({ title: "Indica el correo general o activa el responsable", variant: "destructive" });
       return;
     }
     save.mutate();
@@ -236,11 +296,11 @@ export default function AdminMailboxes() {
       <AdminPageShell>
         <AdminPageHeader
           title="Correos"
-          description="Registra los buzones de Hostinger. Con sistema (mallorcasistema@emotionsites.com) ya salen comprobantes y recuperación de contraseña. Pedidos, sucursal y contacto completan el flujo de compra."
+          description="Configura remitentes (desde dónde sale el correo) y destinatarios (a quién llega) por cada flujo."
           actions={
-            <Button className="rounded-none" onClick={() => openAdd()}>
+            <Button className="rounded-none" onClick={() => openEdit()}>
               <Plus className="mr-2 h-4 w-4" />
-              Añadir correo de Hostinger
+              Configurar remitente
             </Button>
           }
         />
@@ -251,65 +311,76 @@ export default function AdminMailboxes() {
         ) : null}
 
         {!catalog.isLoading && !catalog.isError ? (
-          <AdminTable>
-            <AdminTableHeader>
-              <AdminTableRow>
-                <AdminTableHead>Uso</AdminTableHead>
-                <AdminTableHead>Correo de Hostinger</AdminTableHead>
-                <AdminTableHead>Estado</AdminTableHead>
-                <AdminTableHead className="text-right"> </AdminTableHead>
-              </AdminTableRow>
-            </AdminTableHeader>
-            <AdminTableBody>
-              {PURPOSES.map((item) => {
-                const row = byRole[item.role];
-                return (
-                  <AdminTableRow key={item.role}>
-                    <AdminTableCell>
-                      <div className="font-medium">{item.title}</div>
-                      <p className="text-xs text-muted-foreground">{item.hint}</p>
-                    </AdminTableCell>
-                    <AdminTableCell>
+          <div className="space-y-4">
+            {FLOW_CARDS.map((item) => {
+              const row = byRole[item.role];
+              return (
+                <section
+                  key={item.role}
+                  className="overflow-hidden rounded-xl border border-border bg-card"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 px-5 py-4">
+                    <div>
+                      <h2 className="text-base font-semibold tracking-tight">{item.title}</h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{item.senderHint}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {row?.configured ? "Remitente listo" : "Falta remitente"}
+                      </span>
+                      <Button
+                        variant="outline"
+                        className="rounded-none"
+                        size="sm"
+                        onClick={() => openEdit(item.role)}
+                      >
+                        {row?.address ? (
+                          <>
+                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                            Editar
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="mr-1.5 h-3.5 w-3.5" />
+                            Configurar
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 px-5 py-4 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        Remitente
+                      </p>
                       {row?.address ? (
                         <div>
-                          <div>{row.address}</div>
+                          <p className="text-sm font-medium">{row.address}</p>
                           {row.displayName ? (
                             <p className="text-xs text-muted-foreground">{row.displayName}</p>
                           ) : null}
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">Sin registrar</span>
+                        <p className="text-sm text-muted-foreground">Sin registrar</p>
                       )}
-                    </AdminTableCell>
-                    <AdminTableCell>
-                      <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {row?.configured ? "Listo" : "Falta"}
-                      </span>
-                    </AdminTableCell>
-                    <AdminTableCell className="text-right">
-                      <Button variant="outline" className="rounded-none" size="sm" onClick={() => openAdd(item.role)}>
-                        {row?.address ? (
-                          <>
-                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                            Cambiar
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="mr-1.5 h-3.5 w-3.5" />
-                            Añadir
-                          </>
-                        )}
-                      </Button>
-                    </AdminTableCell>
-                  </AdminTableRow>
-                );
-              })}
-            </AdminTableBody>
-          </AdminTable>
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        Destinatarios
+                      </p>
+                      <p className="text-sm text-foreground/90">{recipientSummary(row, item.role)}</p>
+                      <p className="text-xs text-muted-foreground">{item.recipientHint}</p>
+                    </div>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         ) : null}
 
         {!catalog.isLoading && !catalog.isError ? (
-          <section className="mt-8 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <section className="mt-2 rounded-xl border border-border bg-card p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -317,11 +388,11 @@ export default function AdminMailboxes() {
                   <h2 className="text-base font-semibold tracking-tight">Bolsa de trabajo</h2>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Indica el correo al que llegarán las solicitudes y CVs enviados desde el pop-up de Bolsa de Trabajo.
+                  Destinatario manual de las solicitudes y CVs. El envío usa el remitente de Sistema.
                 </p>
               </div>
               <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                {careersMailbox?.configured ? "Configurado" : "Por defecto"}
+                {careersMailbox?.configured || careersMailbox?.recipientAddress ? "Configurado" : "Por defecto"}
               </span>
             </div>
 
@@ -337,11 +408,11 @@ export default function AdminMailboxes() {
                 />
               </div>
               <Button type="submit" className="rounded-none sm:shrink-0" disabled={saveCareers.isPending}>
-                {saveCareers.isPending ? "Guardando…" : "Guardar correo"}
+                {saveCareers.isPending ? "Guardando…" : "Guardar destinatario"}
               </Button>
             </form>
             <p className="mt-2 text-xs text-muted-foreground">
-              Si lo dejas vacío, las solicitudes se enviarán al correo de contacto configurado o a atencionacliente@pasteleria-mallorca.mx.
+              Si lo dejas vacío, las solicitudes se enviarán al correo de contacto o a atencionacliente@pasteleria-mallorca.mx.
             </p>
           </section>
         ) : null}
@@ -349,52 +420,46 @@ export default function AdminMailboxes() {
         {!catalog.isLoading && !catalog.isError && catalog.data?.ready ? (
           <p className="mt-4 text-sm text-muted-foreground">
             {catalog.data.source === "app"
-              ? "Los tres correos de Hostinger ya están registrados en la administración."
-              : "El envío usa las variables del servidor. Puedes sustituirlas añadiendo los buzones aquí."}
-          </p>
-        ) : null}
-
-        {!catalog.isLoading &&
-        !catalog.isError &&
-        !catalog.data?.ready &&
-        catalog.data?.customerReady ? (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Los comprobantes al cliente ya pueden salir con el buzón de sistema (o pedidos).
-            Añade sucursal y contacto cuando quieras completar avisos internos.
+              ? "Remitentes de pedidos, sucursal y contacto listos."
+              : "El envío usa las variables del servidor. Puedes sustituirlas configurando los remitentes aquí."}
           </p>
         ) : null}
 
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="rounded-none sm:max-w-md">
+          <DialogContent className="rounded-none sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Añadir correo de Hostinger</DialogTitle>
+              <DialogTitle>Configurar correo</DialogTitle>
               <DialogDescription>
-                Pega el buzón que ya existe en hPanel. El usuario SMTP es el mismo correo.
+                Remitente = desde dónde sale. Destinatario = a quién llega.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div>
-                <Label>Este correo es para</Label>
+                <Label>Flujo</Label>
                 <Select
                   value={form.role}
                   onValueChange={(value) => {
                     const role = value as MailboxRole;
                     const row = byRole[role];
-                    setForm((currentForm) => ({
-                      ...currentForm,
+                    const defaults = emptyForm(role);
+                    setForm({
                       role,
-                      address: row?.address || currentForm.address,
-                      displayName: row?.displayName || currentForm.displayName,
-                      smtpHost: row?.smtpHost || currentForm.smtpHost,
-                      smtpPort: String(row?.smtpPort || currentForm.smtpPort),
-                    }));
+                      address: row?.address || defaults.address,
+                      displayName: row?.displayName || defaults.displayName,
+                      password: "",
+                      smtpHost: row?.smtpHost || defaults.smtpHost,
+                      smtpPort: String(row?.smtpPort || defaults.smtpPort),
+                      recipientAddress: row?.recipientAddress || "",
+                      includeBranchResponsible: row?.includeBranchResponsible !== false,
+                      notifyGeneralEmail: row?.notifyGeneralEmail !== false,
+                    });
                   }}
                 >
                   <SelectTrigger className="mt-1 rounded-none">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {PURPOSES.map((item) => (
+                    {FLOW_CARDS.map((item) => (
                       <SelectItem key={item.role} value={item.role}>
                         {item.title}
                       </SelectItem>
@@ -402,79 +467,173 @@ export default function AdminMailboxes() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>Nombre para mostrar</Label>
-                <Input
-                  className="mt-1 rounded-none"
-                  value={form.displayName}
-                  onChange={(event) => setForm((currentForm) => ({ ...currentForm, displayName: event.target.value }))}
-                  placeholder="Mallorca"
-                />
-              </div>
-              <div>
-                <Label>Correo</Label>
-                <Input
-                  className="mt-1 rounded-none"
-                  type="email"
-                  value={form.address}
-                  onChange={(event) => setForm((currentForm) => ({ ...currentForm, address: event.target.value }))}
-                  placeholder={purpose.example}
-                />
-              </div>
-              {purpose.needsPassword ? (
+
+              <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  Remitente (SMTP)
+                </p>
                 <div>
-                  <Label>Contraseña del buzón</Label>
+                  <Label>Nombre para mostrar</Label>
                   <Input
                     className="mt-1 rounded-none"
-                    type="password"
-                    value={form.password}
-                    onChange={(event) => setForm((currentForm) => ({ ...currentForm, password: event.target.value }))}
-                    placeholder={
-                      current?.passwordConfigured
-                        ? "Dejar vacío para conservar la guardada"
-                        : "La de Hostinger, no la de hPanel"
+                    value={form.displayName}
+                    onChange={(event) =>
+                      setForm((currentForm) => ({ ...currentForm, displayName: event.target.value }))
                     }
-                    autoComplete="new-password"
+                    placeholder="Mallorca"
                   />
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Este buzón no necesita contraseña SMTP.</p>
-              )}
-              <button
-                type="button"
-                className="text-xs text-muted-foreground underline"
-                onClick={() => setAdvanced((value) => !value)}
-              >
-                {advanced ? "Ocultar SMTP" : "Ajustes SMTP de Hostinger"}
-              </button>
-              {advanced ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label>Servidor</Label>
-                    <Input
-                      className="mt-1 rounded-none"
-                      value={form.smtpHost}
-                      onChange={(event) => setForm((currentForm) => ({ ...currentForm, smtpHost: event.target.value }))}
-                    />
-                  </div>
-                  <div>
-                    <Label>Puerto</Label>
-                    <Input
-                      className="mt-1 rounded-none"
-                      inputMode="numeric"
-                      value={form.smtpPort}
-                      onChange={(event) => setForm((currentForm) => ({ ...currentForm, smtpPort: event.target.value }))}
-                    />
-                  </div>
+                <div>
+                  <Label>Correo remitente</Label>
+                  <Input
+                    className="mt-1 rounded-none"
+                    type="email"
+                    value={form.address}
+                    onChange={(event) =>
+                      setForm((currentForm) => ({ ...currentForm, address: event.target.value }))
+                    }
+                    placeholder={purpose.example}
+                  />
                 </div>
-              ) : null}
+                {purpose.needsPassword ? (
+                  <div>
+                    <Label>Contraseña del buzón</Label>
+                    <Input
+                      className="mt-1 rounded-none"
+                      type="password"
+                      value={form.password}
+                      onChange={(event) =>
+                        setForm((currentForm) => ({ ...currentForm, password: event.target.value }))
+                      }
+                      placeholder={
+                        current?.passwordConfigured
+                          ? "Dejar vacío para conservar la guardada"
+                          : "La de Hostinger, no la de hPanel"
+                      }
+                      autoComplete="new-password"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Este flujo no necesita contraseña SMTP.</p>
+                )}
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline"
+                  onClick={() => setAdvanced((value) => !value)}
+                >
+                  {advanced ? "Ocultar SMTP" : "Ajustes SMTP de Hostinger"}
+                </button>
+                {advanced ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label>Servidor</Label>
+                      <Input
+                        className="mt-1 rounded-none"
+                        value={form.smtpHost}
+                        onChange={(event) =>
+                          setForm((currentForm) => ({ ...currentForm, smtpHost: event.target.value }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Puerto</Label>
+                      <Input
+                        className="mt-1 rounded-none"
+                        inputMode="numeric"
+                        value={form.smtpPort}
+                        onChange={(event) =>
+                          setForm((currentForm) => ({ ...currentForm, smtpPort: event.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  Destinatarios
+                </p>
+                {form.role === "customer" ? (
+                  <p className="text-sm text-muted-foreground">
+                    Automático: se envía al correo del cliente capturado en el pedido.
+                  </p>
+                ) : null}
+                {form.role === "system" ? (
+                  <p className="text-sm text-muted-foreground">
+                    Automático según el caso (p. ej. el usuario que pide recuperar contraseña).
+                  </p>
+                ) : null}
+                {form.role === "contact" ? (
+                  <p className="text-sm text-muted-foreground">
+                    Este correo es Reply-To: el cliente responde aquí. No es un destinatario de envío de pedidos.
+                  </p>
+                ) : null}
+                {form.role === "branch" ? (
+                  <>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <Checkbox
+                        checked={form.includeBranchResponsible}
+                        onCheckedChange={(value) =>
+                          setForm((currentForm) => ({
+                            ...currentForm,
+                            includeBranchResponsible: Boolean(value),
+                          }))
+                        }
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium">Responsable de sucursal</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          Ya definido en Sucursales → responsable primario.
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <Checkbox
+                        checked={form.notifyGeneralEmail}
+                        onCheckedChange={(value) =>
+                          setForm((currentForm) => ({
+                            ...currentForm,
+                            notifyGeneralEmail: Boolean(value),
+                          }))
+                        }
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium">Correo general</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          Destinatario manual adicional para avisos de pedidos.
+                        </span>
+                      </span>
+                    </label>
+                    {form.notifyGeneralEmail ? (
+                      <div>
+                        <Label>Correo general</Label>
+                        <Input
+                          className="mt-1 rounded-none"
+                          type="email"
+                          value={form.recipientAddress}
+                          onChange={(event) =>
+                            setForm((currentForm) => ({
+                              ...currentForm,
+                              recipientAddress: event.target.value,
+                            }))
+                          }
+                          placeholder="operaciones@pasteleria-mallorca.mx"
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
             </div>
             <DialogFooter>
               <Button variant="outline" className="rounded-none" onClick={() => setOpen(false)}>
                 Cancelar
               </Button>
               <Button className="rounded-none" disabled={save.isPending} onClick={submit}>
-                Guardar correo
+                Guardar
               </Button>
             </DialogFooter>
           </DialogContent>

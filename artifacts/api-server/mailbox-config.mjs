@@ -11,6 +11,14 @@ export function isMailboxRole(value) {
   return MAILBOX_ROLES.includes(String(value || ""));
 }
 
+export function recipientModeForRole(role) {
+  if (role === "customer") return "customer_order";
+  if (role === "branch") return "branch_notice";
+  if (role === "careers") return "manual";
+  if (role === "contact") return "reply_to";
+  return "sender_only";
+}
+
 export function formatMailboxFrom(address, displayName) {
   const addr = String(address || "").trim();
   const name = String(displayName || "").trim();
@@ -30,10 +38,26 @@ export function mailboxConfigured(role, address, passwordConfigured) {
   return Boolean(passwordConfigured);
 }
 
+function boolOrDefault(value, fallback) {
+  if (value == null) return fallback;
+  return Boolean(value);
+}
+
 export function publicMailbox(row = {}) {
   const role = isMailboxRole(row.role) ? row.role : "customer";
   const address = String(row.address || "").trim();
   const passwordConfigured = Boolean(row.passwordEncrypted || row.passwordConfigured);
+  const recipientAddress = String(
+    row.recipientAddress ?? row.recipient_address ?? "",
+  ).trim();
+  const includeBranchResponsible = boolOrDefault(
+    row.includeBranchResponsible ?? row.include_branch_responsible,
+    true,
+  );
+  const notifyGeneralEmail = boolOrDefault(
+    row.notifyGeneralEmail ?? row.notify_general_email,
+    true,
+  );
   return {
     role,
     address,
@@ -44,6 +68,10 @@ export function publicMailbox(row = {}) {
     smtpSecure: row.smtpSecure !== false,
     passwordConfigured,
     configured: mailboxConfigured(role, address, passwordConfigured),
+    recipientMode: recipientModeForRole(role),
+    recipientAddress,
+    includeBranchResponsible,
+    notifyGeneralEmail,
   };
 }
 
@@ -74,7 +102,12 @@ export function customerReceiptReady(mailboxes = []) {
 
 export function branchNoticeReady(mailboxes = []) {
   const byRole = Object.fromEntries(mailboxes.map((row) => [row.role, row]));
-  return Boolean(byRole.branch?.configured);
+  const branch = byRole.branch;
+  if (!branch?.configured) return false;
+  const hasGeneral =
+    branch.notifyGeneralEmail !== false && Boolean(extractEmailAddress(branch.recipientAddress));
+  const hasResponsible = branch.includeBranchResponsible !== false;
+  return hasGeneral || hasResponsible;
 }
 
 export function catalogMailboxes(storedRows = [], envSeeds = []) {
@@ -82,7 +115,25 @@ export function catalogMailboxes(storedRows = [], envSeeds = []) {
   const fromEnv = listPublicMailboxes(envSeeds);
   const byEnv = Object.fromEntries(fromEnv.mailboxes.map((row) => [row.role, row]));
   const mailboxes = stored.mailboxes.map((row) => {
-    if (row.address || row.passwordConfigured) return row;
+    if (row.address || row.passwordConfigured || row.recipientAddress) {
+      const envRow = byEnv[row.role];
+      if (!envRow) return row;
+      return {
+        ...row,
+        // Keep stored routing fields; only fill empty SMTP from env.
+        address: row.address || envRow.address,
+        displayName: row.displayName || envRow.displayName,
+        smtpUser: row.smtpUser || envRow.smtpUser,
+        smtpHost: row.smtpHost || envRow.smtpHost,
+        smtpPort: row.smtpPort || envRow.smtpPort,
+        passwordConfigured: row.passwordConfigured || envRow.passwordConfigured,
+        configured: mailboxConfigured(
+          row.role,
+          row.address || envRow.address,
+          row.passwordConfigured || envRow.passwordConfigured,
+        ),
+      };
+    }
     return byEnv[row.role] || row;
   });
   const appReady = mailboxesReady(stored.mailboxes);
@@ -102,7 +153,8 @@ export function parseMailboxUpdate(body) {
     return { ok: false, error: "Invalid mailbox" };
   }
   const address = String(body.address || "").trim();
-  if (!extractEmailAddress(address)) return { ok: false, error: "Invalid address" };
+  // Careers / contact can be recipient-only; still require a valid address when provided.
+  if (address && !extractEmailAddress(address)) return { ok: false, error: "Invalid address" };
   const smtpPortRaw = body.smtpPort == null || body.smtpPort === "" ? DEFAULT_SMTP_PORT : Number(body.smtpPort);
   if (!Number.isFinite(smtpPortRaw) || smtpPortRaw < 1 || smtpPortRaw > 65535) {
     return { ok: false, error: "Invalid SMTP port" };
@@ -114,6 +166,15 @@ export function parseMailboxUpdate(body) {
     body.smtpSecure == null ? smtpPortRaw === DEFAULT_SMTP_PORT : Boolean(body.smtpSecure);
   const password =
     typeof body.password === "string" && body.password.trim() ? body.password.trim() : null;
+  const recipientRaw =
+    body.recipientAddress == null ? "" : String(body.recipientAddress).trim();
+  if (recipientRaw && !extractEmailAddress(recipientRaw)) {
+    return { ok: false, error: "Invalid recipient address" };
+  }
+  const includeBranchResponsible =
+    body.includeBranchResponsible == null ? true : Boolean(body.includeBranchResponsible);
+  const notifyGeneralEmail =
+    body.notifyGeneralEmail == null ? true : Boolean(body.notifyGeneralEmail);
   return {
     ok: true,
     data: {
@@ -124,6 +185,9 @@ export function parseMailboxUpdate(body) {
       smtpHost,
       smtpPort: smtpPortRaw,
       smtpSecure,
+      recipientAddress: recipientRaw || null,
+      includeBranchResponsible,
+      notifyGeneralEmail,
     },
   };
 }

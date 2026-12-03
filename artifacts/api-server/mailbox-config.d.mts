@@ -5,6 +5,12 @@ export const DEV_SYSTEM_EMAIL: string;
 export const DEV_SYSTEM_DISPLAY_NAME: string;
 
 export type MailboxRole = (typeof MAILBOX_ROLES)[number];
+export type RecipientMode =
+  | "customer_order"
+  | "branch_notice"
+  | "manual"
+  | "reply_to"
+  | "sender_only";
 
 export type PublicMailbox = {
   role: MailboxRole;
@@ -16,6 +22,10 @@ export type PublicMailbox = {
   smtpSecure: boolean;
   passwordConfigured: boolean;
   configured: boolean;
+  recipientMode: RecipientMode;
+  recipientAddress: string;
+  includeBranchResponsible: boolean;
+  notifyGeneralEmail: boolean;
 };
 
 export type MailboxCatalog = {
@@ -34,9 +44,13 @@ export type MailboxUpdateInput = {
   smtpHost: string;
   smtpPort: number;
   smtpSecure: boolean;
+  recipientAddress?: string | null;
+  includeBranchResponsible?: boolean;
+  notifyGeneralEmail?: boolean;
 };
 
 export function isMailboxRole(value: unknown): value is MailboxRole;
+export function recipientModeForRole(role: string): RecipientMode;
 export function formatMailboxFrom(address?: string | null, displayName?: string | null): string;
 export function parseFromDisplayName(value?: string | null): string;
 export function mailboxConfigured(

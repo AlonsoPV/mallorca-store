@@ -50,6 +50,12 @@ export const mailboxesTable = pgTable("mailboxes", {
   smtpPort: integer("smtp_port").notNull().default(465),
   smtpSecure: boolean("smtp_secure").notNull().default(true),
   enabled: boolean("enabled").notNull().default(true),
+  /** Destinatario manual/general (avisos sucursal, bolsa, etc.). */
+  recipientAddress: text("recipient_address"),
+  /** Incluir responsable primario de sucursal en avisos. */
+  includeBranchResponsible: boolean("include_branch_responsible").notNull().default(true),
+  /** Incluir correo general (recipientAddress) en avisos a sucursal. */
+  notifyGeneralEmail: boolean("notify_general_email").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()
