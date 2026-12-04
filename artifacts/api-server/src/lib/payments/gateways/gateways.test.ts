@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { amountsMatch, defaultGatewayHttp, providerErrorSummary } from "./http.ts";
 import { createMercadoPagoGateway, verifyMercadoPagoSignature } from "./mercado-pago.ts";
 import { decideGatewayOutcome, shouldReuseCheckoutSession } from "./outcome.ts";
-import { clearPayPalTokenCache, createPayPalGateway } from "./paypal.ts";
+import { clearPayPalTokenCache, createPayPalGateway, payPalApiBase } from "./paypal.ts";
 import type { GatewayCredentials, GatewayHttp } from "./types.ts";
 import { PaymentGatewayError } from "./types.ts";
 
@@ -106,23 +106,31 @@ describe("gateway money and outcome", () => {
     );
   });
 
-  it("marks an approved PayPal capture paid even without currency or amount on the payload", () => {
-    const paid = decideGatewayOutcome({
-      orderTotal: "250" as unknown as number,
+  it("requires an amount and currency before marking an approved payment paid", () => {
+    const base = {
+      provider: "PAYPAL" as const,
+      checkoutId: "ORDER9",
+      providerPaymentId: "CAP9",
+      status: "approved" as const,
+      externalReference: "order-9",
+      rawStatus: "COMPLETED",
+    };
+    const missingCurrency = decideGatewayOutcome({
+      orderTotal: 250,
       paymentStatus: "processing",
       payment: {
-        provider: "PAYPAL",
-        checkoutId: "ORDER9",
-        providerPaymentId: "CAP9",
-        status: "approved",
-        amount: null,
+        ...base,
+        amount: 250,
         currency: null,
-        externalReference: "order-9",
-        rawStatus: "COMPLETED",
       },
     });
-    assert.equal(paid.action, "mark_paid");
-    if (paid.action === "mark_paid") assert.equal(paid.amount, 250);
+    const missingAmount = decideGatewayOutcome({
+      orderTotal: 250,
+      paymentStatus: "processing",
+      payment: { ...base, amount: null, currency: "MXN" },
+    });
+    assert.deepEqual(missingCurrency, { action: "ignore", reason: "currency" });
+    assert.deepEqual(missingAmount, { action: "ignore", reason: "amount" });
   });
 
   it("maps rejected, cancelled, pending and refunded outcomes", () => {
@@ -352,6 +360,11 @@ describe("Mercado Pago gateway", () => {
 });
 
 describe("PayPal gateway", () => {
+  it("uses the official Live API host without making a request", () => {
+    assert.equal(payPalApiBase(false), "https://api-m.paypal.com");
+    assert.equal(payPalApiBase(true), "https://api-m.sandbox.paypal.com");
+  });
+
   it("gets a token, creates an order and captures an approved one", async () => {
     clearPayPalTokenCache();
     const calls: string[] = [];
@@ -482,6 +495,58 @@ describe("PayPal gateway", () => {
       body: { event_type: "PAYMENT.CAPTURE.COMPLETED" },
     });
     assert.equal(verified, false);
+  });
+
+  it("rejects a certificate URL on a lookalike PayPal hostname", async () => {
+    clearPayPalTokenCache();
+    const calls: string[] = [];
+    const gateway = createPayPalGateway(async (request) => {
+      calls.push(request.url);
+      return { status: 200, body: JSON.stringify({ access_token: "tok", expires_in: 3600 }) };
+    });
+    const verified = await gateway.verifyWebhook(payPalCredentials, {
+      headers: {
+        "paypal-transmission-id": "txn-1",
+        "paypal-transmission-time": "2026-12-04T12:00:00Z",
+        "paypal-transmission-sig": "sig",
+        "paypal-cert-url": "https://evilpaypal.com/cert.pem",
+        "paypal-auth-algo": "SHA256withRSA",
+      },
+      query: {},
+      body: { event_type: "PAYMENT.CAPTURE.COMPLETED" },
+    });
+    assert.equal(verified, false);
+    assert.deepEqual(calls, []);
+  });
+
+  it("verifies a webhook through PayPal's signature verification API", async () => {
+    clearPayPalTokenCache();
+    const calls: string[] = [];
+    const gateway = createPayPalGateway(async (request) => {
+      calls.push(request.url);
+      if (request.url.endsWith("/v1/oauth2/token")) {
+        return { status: 200, body: JSON.stringify({ access_token: "tok", expires_in: 3600 }) };
+      }
+      if (request.url.endsWith("/v1/notifications/verify-webhook-signature")) {
+        const body = JSON.parse(request.body ?? "{}");
+        assert.equal(body.webhook_id, "webhook-id");
+        return { status: 200, body: JSON.stringify({ verification_status: "SUCCESS" }) };
+      }
+      return { status: 404, body: "" };
+    });
+    const verified = await gateway.verifyWebhook(payPalCredentials, {
+      headers: {
+        "paypal-transmission-id": "txn-1",
+        "paypal-transmission-time": "2026-12-04T12:00:00Z",
+        "paypal-transmission-sig": "sig",
+        "paypal-cert-url": "https://api.paypal.com/v1/notifications/certs/CERT-123",
+        "paypal-auth-algo": "SHA256withRSA",
+      },
+      query: {},
+      body: { event_type: "PAYMENT.CAPTURE.COMPLETED", resource: { id: "CAP9" } },
+    });
+    assert.equal(verified, true);
+    assert.equal(calls.length, 2);
   });
 
   it("fails closed when PayPal token exchange is down", async () => {

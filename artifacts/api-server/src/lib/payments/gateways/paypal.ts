@@ -312,7 +312,9 @@ export function createPayPalGateway(http: GatewayHttp = defaultGatewayHttp): Pay
       } catch {
         return false;
       }
-      if (parsedCert.protocol !== "https:" || !parsedCert.hostname.endsWith("paypal.com")) return false;
+      const certHost = parsedCert.hostname.toLowerCase();
+      const isPayPalHost = certHost === "paypal.com" || certHost.endsWith(".paypal.com");
+      if (parsedCert.protocol !== "https:" || !isPayPalHost) return false;
       const { token, base } = await accessToken(call, credentials);
       const response = await call({
         method: "POST",
