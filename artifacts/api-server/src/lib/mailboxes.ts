@@ -279,7 +279,7 @@ export function resolveCareersRecipient(
   const contact = rows.find((item) => item.role === "contact" && item.enabled);
   const contactAddr = extractEmailAddress(contact?.address);
   if (contactAddr) return contactAddr;
-  return "atencionacliente@pasteleria-mallorca.mx";
+  return "atencionaclientes@pasteleria-mallorca.mx";
 }
 
 export function resolveBranchNoticeRecipients(

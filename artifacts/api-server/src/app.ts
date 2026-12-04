@@ -10,6 +10,7 @@ import {
 } from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
 import { isAllowedCorsOrigin } from "./lib/cors-origins";
+import { isLocalDevAuthFlagOn } from "./lib/local-dev-guard";
 import { logger } from "./lib/logger";
 import { securityHeaders } from "./lib/security-headers";
 
@@ -70,14 +71,26 @@ app.use((req, res, next) => {
   return express.json({ limit: "1mb", verify: jsonVerify })(req, res, next);
 });
 app.use(express.urlencoded({ extended: true, limit: "100kb" }));
-app.use(
-  clerkMiddleware((req) => ({
-    publishableKey: publishableKeyFromHost(
-      getClerkProxyHost(req) ?? "",
-      process.env.CLERK_PUBLISHABLE_KEY,
-    ),
-  })),
-);
+const clerkSecretConfigured = Boolean(process.env.CLERK_SECRET_KEY?.trim());
+if (clerkSecretConfigured) {
+  app.use(
+    clerkMiddleware((req) => ({
+      publishableKey: publishableKeyFromHost(
+        getClerkProxyHost(req) ?? "",
+        process.env.CLERK_PUBLISHABLE_KEY,
+      ),
+    })),
+  );
+} else if (isLocalDevAuthFlagOn(process.env)) {
+  logger.warn(
+    { event: "clerk_middleware_skipped_local_dev" },
+    "CLERK_SECRET_KEY missing; skipping Clerk middleware (LOCAL_DEV_AUTH)",
+  );
+} else {
+  throw new Error(
+    "CLERK_SECRET_KEY is required unless LOCAL_DEV_AUTH=true in development",
+  );
+}
 
 app.use("/api", router);
 

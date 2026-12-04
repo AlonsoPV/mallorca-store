@@ -482,12 +482,12 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                 <ul className="space-y-2.5 text-[13px] text-white/80">
                   <li>
                     <a
-                      href="mailto:atencionacliente@pasteleria-mallorca.mx"
+                      href="mailto:atencionaclientes@pasteleria-mallorca.mx"
                       className="inline-flex items-start gap-2.5 transition-colors hover:text-[var(--mallorca-red)]"
                     >
                       <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/45" />
                       <span className="min-w-0 break-words">
-                        atencionacliente@<wbr />
+                        atencionaclientes@<wbr />
                         pasteleria&#8209;mallorca.mx
                       </span>
                     </a>

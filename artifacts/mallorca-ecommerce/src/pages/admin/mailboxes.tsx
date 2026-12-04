@@ -412,7 +412,7 @@ export default function AdminMailboxes() {
               </Button>
             </form>
             <p className="mt-2 text-xs text-muted-foreground">
-              Si lo dejas vacío, las solicitudes se enviarán al correo de contacto o a atencionacliente@pasteleria-mallorca.mx.
+              Si lo dejas vacío, las solicitudes se enviarán al correo de contacto o a atencionaclientes@pasteleria-mallorca.mx.
             </p>
           </section>
         ) : null}
