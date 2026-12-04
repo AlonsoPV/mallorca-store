@@ -160,6 +160,12 @@ function AppRoutes() {
       <Route path="/sucursales">{() => <Page><Branches /></Page>}</Route>
       <Route path="/sucursales/:slug">{() => <Page><BranchDetail /></Page>}</Route>
       <Route path="/panettone">{() => <Page><PanettonePage /></Page>}</Route>
+      <Route path="/panettone-colaboracion">
+        <Redirect to="/panettone" />
+      </Route>
+      <Route path="/panettone-colaboracion/">
+        <Redirect to="/panettone" />
+      </Route>
       <Route path="/terminos-y-condiciones">{() => <Page><TermsPage /></Page>}</Route>
       <Route path="/aviso-de-privacidad">{() => <Page><PrivacyPage /></Page>}</Route>
 
