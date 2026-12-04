@@ -131,12 +131,6 @@ export default function Store() {
                 {categorySlug ? "Una selección para ese antojo." : "Todo lo que hoy se hornea con cariño."}
               </p>
             </div>
-            {products ? (
-              <p className="shrink-0 text-sm leading-snug text-muted-foreground sm:pb-1 sm:text-right">
-                <span className="mallorca-display block text-3xl leading-none text-foreground">{products.length}</span>
-                {products.length === 1 ? "pieza en la vitrina" : "piezas en la vitrina"}
-              </p>
-            ) : null}
           </div>
            <div className="flex flex-col items-start gap-6 md:flex-row md:gap-8">
           
