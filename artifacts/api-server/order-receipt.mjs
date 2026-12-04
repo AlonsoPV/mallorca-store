@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit";
 import {
   money,
   purchaseResult,
+  branchOrderNotice,
   scheduleLabel,
   paymentLabels,
   statusLabels,
@@ -153,11 +154,19 @@ export function buildReceiptPdf(order) {
 }
 export async function buildOrderEmail(order, audience, orderUrl) {
   const e = escapeHtml;
+  const forBranch = audience === "branch";
   const result = purchaseResult(order);
-  const title =
-    audience === "branch"
-      ? `Nuevo pedido #${order.orderNumber} - ${order.branchName}`
-      : `Tu pedido #${order.orderNumber} en Mallorca`;
+  const notice = forBranch ? branchOrderNotice(order) : null;
+  const title = forBranch
+    ? notice.title
+    : `Tu pedido #${order.orderNumber} en Mallorca`;
+  const message = forBranch ? notice.message : result.message;
+  const paymentStatus = forBranch ? notice.paymentStatus : result.paymentStatus;
+  const balance = forBranch ? notice.balance : result.balance;
+  const ctaLabel = forBranch ? "Abrir pedido en administración" : "Consultar pedido";
+  const footer = forBranch
+    ? "Adjuntamos el comprobante del pedido en PDF (referencia operativa; no es factura fiscal)."
+    : "Adjuntamos tu comprobante PDF. No es factura fiscal.";
   const rows = order.items
     .map(
       (item) =>
@@ -167,12 +176,34 @@ export async function buildOrderEmail(order, audience, orderUrl) {
   const url = new URL(orderUrl);
   if (!["https:", "http:"].includes(url.protocol))
     throw new Error("INVALID_PUBLIC_URL");
-  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#362521"><h1 style="color:#713645">MALLORCA</h1><h2>${e(title)}</h2><p>${e(result.message)}</p><p><strong>Estado del pedido:</strong> ${e(statusLabels[order.status] || order.status)}<br><strong>Pago:</strong> ${e(result.paymentStatus)}<br><strong>Cliente:</strong> ${e(order.customerName)}<br><strong>Sucursal:</strong> ${e(order.branchName)}<br><strong>${order.fulfillmentMethod === "delivery" ? "Entrega" : "Recolección"}:</strong> ${e(scheduleLabel(order.scheduledStart))} (Ciudad de México)<br><strong>Dirección:</strong> ${e(order.fulfillmentMethod === "delivery" ? order.deliveryAddress : order.branchAddress)}</p><table style="width:100%;border-collapse:collapse">${rows}</table><p>Subtotal: ${e(money(order.subtotal))}<br>Descuentos: ${e(money(Number(order.discountAmount || 0) + Number(order.couponDiscount || 0)))}<br>Envío: ${e(money(order.deliveryFee))}</p><h3>Total: ${e(money(order.total))}</h3><p>Saldo pendiente: ${e(money(result.balance))}</p>${audience === "branch" ? `<p>Contacto del cliente: ${e(order.customerEmail)} / ${e(order.customerPhone)}</p>` : ""}<p><a href="${e(url.toString())}" style="display:inline-block;background:#713645;color:white;padding:14px 20px;text-decoration:none">Consultar pedido</a></p><p>Adjuntamos tu comprobante PDF. No es factura fiscal.</p></div>`;
+  const notesHtml =
+    forBranch && order.customerNotes
+      ? `<p><strong>Indicaciones del cliente:</strong> ${e(order.customerNotes)}</p>`
+      : "";
+  const contactHtml = forBranch
+    ? `<p><strong>Contacto del cliente:</strong> ${e(order.customerEmail)} / ${e(order.customerPhone)}</p>`
+    : "";
+  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#362521"><h1 style="color:#713645">MALLORCA</h1><h2>${e(title)}</h2><p>${e(message)}</p><p><strong>Estado del pedido:</strong> ${e(statusLabels[order.status] || order.status)}<br><strong>Pago:</strong> ${e(paymentStatus)} · ${e(paymentLabels[order.paymentMethod] || "Por confirmar")}<br><strong>Cliente:</strong> ${e(order.customerName)}<br><strong>Sucursal:</strong> ${e(order.branchName)}<br><strong>${order.fulfillmentMethod === "delivery" ? "Entrega" : "Recolección"}:</strong> ${e(scheduleLabel(order.scheduledStart))} (Ciudad de México)<br><strong>Dirección:</strong> ${e(order.fulfillmentMethod === "delivery" ? order.deliveryAddress : order.branchAddress)}</p>${notesHtml}<table style="width:100%;border-collapse:collapse">${rows}</table><p>Subtotal: ${e(money(order.subtotal))}<br>Descuentos: ${e(money(Number(order.discountAmount || 0) + Number(order.couponDiscount || 0)))}<br>Envío: ${e(money(order.deliveryFee))}</p><h3>Total: ${e(money(order.total))}</h3><p>Saldo pendiente: ${e(money(balance))}</p>${contactHtml}<p><a href="${e(url.toString())}" style="display:inline-block;background:#713645;color:white;padding:14px 20px;text-decoration:none">${e(ctaLabel)}</a></p><p>${e(footer)}</p></div>`;
   const pdf = await buildReceiptPdf(order);
   return {
     subject: title,
     html,
-    text: `${title}\n${result.message}\nTotal: ${money(order.total)}\nSucursal: ${order.branchName}\nHorario: ${scheduleLabel(order.scheduledStart)}\nConsultar: ${orderUrl}`,
+    text: [
+      title,
+      message,
+      `Estado: ${statusLabels[order.status] || order.status}`,
+      `Pago: ${paymentStatus}`,
+      `Cliente: ${order.customerName}`,
+      `Total: ${money(order.total)}`,
+      `Sucursal: ${order.branchName}`,
+      `Horario: ${scheduleLabel(order.scheduledStart)}`,
+      forBranch
+        ? `Contacto: ${order.customerEmail} / ${order.customerPhone}`
+        : null,
+      `${ctaLabel}: ${orderUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
     attachments: [
       {
         filename: receiptFilename(order),

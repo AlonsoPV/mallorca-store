@@ -322,8 +322,8 @@ router.post("/careers/apply", async (req, res): Promise<void> => {
   const { fullName, email, phone, cvFileName, cvBase64 } = parsed.data;
   const rawBase64 = cvBase64.replace(/^data:application\/pdf;base64,/i, "").trim();
   const pdfBuffer = Buffer.from(rawBase64, "base64");
-  if (!pdfBuffer.length || pdfBuffer.length > 5 * 1024 * 1024) {
-    res.status(400).json({ error: "El archivo PDF debe pesar máximo 5 MB." });
+  if (!pdfBuffer.length) {
+    res.status(400).json({ error: "Adjunta un archivo PDF válido." });
     return;
   }
   if (pdfBuffer.subarray(0, 5).toString("ascii") !== "%PDF-") {

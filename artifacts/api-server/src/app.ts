@@ -47,6 +47,8 @@ app.use(
 );
 app.use(
   express.json({
+    // Careers CV is sent as base64 JSON; keep headroom for large PDFs.
+    limit: "100mb",
     verify: (req, _res, buf) => {
       if (req.url?.includes("/webhooks/payments")) {
         (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");

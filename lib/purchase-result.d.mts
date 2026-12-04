@@ -11,6 +11,13 @@ export function purchaseResult(order: any): {
   amountPaid: number;
   balance: number;
 };
+export function branchOrderNotice(order: any): {
+  title: string;
+  message: string;
+  paymentStatus: string;
+  amountPaid: number;
+  balance: number;
+};
 export function scheduleLabel(value: string | Date): string;
 export function escapeHtml(value: unknown): string;
 export function receiptSnapshot(order: any, branch?: any): any;

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import {
+  branchOrderNotice,
   canRetryOnlinePayment,
   money,
   purchaseResult,
@@ -118,6 +119,31 @@ test("branch recipient uses only assigned active responsibles and prefers primar
   );
   assert.equal(selectBranchEmail([]), null);
 });
+test("branch notice copy is written for staff, not the customer", async () => {
+  const snapshot = receiptSnapshot(order, branch);
+  const unpaidPickup = branchOrderNotice(snapshot);
+  assert.match(unpaidPickup.title, /Nuevo pedido #M-PRUEBA-001/);
+  assert.match(unpaidPickup.message, /pagará al recoger/i);
+  assert.doesNotMatch(unpaidPickup.message, /\b[Tt]u\b/);
+
+  const paid = branchOrderNotice({ ...snapshot, paymentStatus: "paid" });
+  assert.match(paid.message, /Pago confirmado/i);
+  assert.doesNotMatch(paid.message, /Gracias por tu compra|consultar y descargar/i);
+
+  const email = await buildOrderEmail(
+    { ...snapshot, customerNotes: "Sin nuez" },
+    "branch",
+    "https://example.com/admin/pedidos/receipt-test",
+  );
+  assert.equal(email.subject, unpaidPickup.title);
+  assert.match(email.html, /Abrir pedido en administración/);
+  assert.match(email.html, /Indicaciones del cliente/);
+  assert.match(email.html, /comprobante del pedido/);
+  assert.doesNotMatch(email.html, /Adjuntamos tu comprobante/);
+  assert.doesNotMatch(email.html, /Tu pago está pendiente/);
+  assert.match(email.text, /Contacto: cliente@example.com/);
+});
+
 test("receipt excludes private fields, renders valid PDFs and escapes email content", async () => {
   const snapshot = receiptSnapshot(order, branch);
   assert.equal(snapshot.internalNotes, undefined);

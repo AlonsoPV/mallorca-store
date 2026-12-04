@@ -10,8 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const MAX_PDF_BYTES = 5 * 1024 * 1024;
-
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -62,10 +60,6 @@ export function CareersModal({
       file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
     if (!isPdf) {
       setError("Por favor adjunta tu CV en formato PDF.");
-      return;
-    }
-    if (file.size > MAX_PDF_BYTES) {
-      setError("El archivo PDF debe pesar máximo 5 MB.");
       return;
     }
     setError(null);
@@ -277,7 +271,7 @@ export function CareersModal({
                     <>
                       <Upload className="h-4 w-4 text-[var(--mallorca-cacao)]/45" />
                       <span className="text-xs text-[var(--mallorca-cacao)]/60">
-                        Haz clic para subir tu CV en PDF (máx. 5 MB)
+                        Haz clic para subir tu CV en PDF
                       </span>
                     </>
                   )}
