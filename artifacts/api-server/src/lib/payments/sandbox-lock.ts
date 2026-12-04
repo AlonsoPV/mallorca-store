@@ -33,6 +33,15 @@ function isLivePayPalHost(host: string): boolean {
   return host === "api-m.paypal.com" || host === "api.paypal.com" || host === "www.paypal.com";
 }
 
+function isSandboxPayPalHost(host: string): boolean {
+  return (
+    host === "api-m.sandbox.paypal.com" ||
+    host === "api.sandbox.paypal.com" ||
+    host === "www.sandbox.paypal.com" ||
+    host.endsWith(".sandbox.paypal.com")
+  );
+}
+
 function isLiveMercadoPagoCheckoutHost(host: string): boolean {
   return (
     host === "www.mercadopago.com" ||
@@ -55,7 +64,18 @@ export function assertSandboxSafeUrl(url: string, sandbox: boolean): void {
 }
 
 export function assertSandboxSafeRedirect(credentials: GatewayCredentials, url: string): string {
-  assertSandboxSafeUrl(url, credentials.sandbox || livePaymentsBlocked());
+  const forceSandbox = credentials.sandbox || livePaymentsBlocked();
+  assertSandboxSafeUrl(url, forceSandbox);
+  if (!forceSandbox) {
+    const host = hostname(url);
+    if (isSandboxPayPalHost(host)) {
+      throw new PaymentGatewayError(
+        "PAYMENT_SANDBOX_BLOCKED",
+        "Sandbox PayPal hosts are blocked while Live is active",
+        403,
+      );
+    }
+  }
   return url;
 }
 
@@ -63,6 +83,15 @@ export function sandboxGuardedHttp(http: GatewayHttp): GatewayHttp {
   return async (request) => {
     if (livePaymentsBlocked()) {
       assertSandboxSafeUrl(request.url, true);
+    } else {
+      const host = hostname(request.url);
+      if (isSandboxPayPalHost(host)) {
+        throw new PaymentGatewayError(
+          "PAYMENT_SANDBOX_BLOCKED",
+          "Sandbox PayPal hosts are blocked while Live is active",
+          403,
+        );
+      }
     }
     return http(request);
   };

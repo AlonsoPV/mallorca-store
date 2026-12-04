@@ -602,6 +602,53 @@ describe("PayPal gateway", () => {
     else process.env.PAYMENT_ENVIRONMENT = previous;
   });
 
+  it("blocks sandbox PayPal approve URLs while Live is active", async () => {
+    clearPayPalTokenCache();
+    const previous = process.env.PAYMENT_ENVIRONMENT;
+    process.env.PAYMENT_ENVIRONMENT = "live";
+    const gateway = createPayPalGateway(async (request) => {
+      if (request.url.endsWith("/v1/oauth2/token")) {
+        return { status: 200, body: JSON.stringify({ access_token: "tok", expires_in: 3600 }) };
+      }
+      if (request.url.includes("/v2/checkout/orders") && request.method === "POST") {
+        return {
+          status: 201,
+          body: JSON.stringify({
+            id: "ORDER-SBX-REDIR",
+            status: "CREATED",
+            links: [
+              {
+                rel: "approve",
+                href: "https://www.sandbox.paypal.com/checkoutnow?token=ORDER-SBX-REDIR",
+              },
+            ],
+          }),
+        };
+      }
+      return { status: 404, body: "" };
+    });
+    await assert.rejects(
+      () =>
+        gateway.createCheckout(
+          { ...payPalCredentials, sandbox: false },
+          {
+            orderId: "order-9b",
+            orderNumber: "M-9B",
+            invoiceId: "order-9b-a",
+            amount: 10,
+            currency: "MXN",
+            description: "Pedido",
+            returnUrl: "https://mallorca.test/ok",
+            cancelUrl: "https://mallorca.test/cancel",
+          },
+        ),
+      (error: unknown) =>
+        error instanceof PaymentGatewayError && error.code === "PAYMENT_SANDBOX_BLOCKED",
+    );
+    if (previous === undefined) delete process.env.PAYMENT_ENVIRONMENT;
+    else process.env.PAYMENT_ENVIRONMENT = previous;
+  });
+
   it("refuses checkout without a client id", async () => {
     const gateway = createPayPalGateway();
     await assert.rejects(
