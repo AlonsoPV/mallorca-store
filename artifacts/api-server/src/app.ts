@@ -66,6 +66,13 @@ app.use(
   })),
 );
 
+app.get("/wp-content/uploads/2026/11/MallorcaNavidad.pdf", (_req, res) => {
+  res.redirect(
+    301,
+    "https://pasteleria-mallorca.mx/api/menus/global/file?v=2026-11-03T20%3A15%3A33.928Z",
+  );
+});
+
 app.use("/api", router);
 
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
