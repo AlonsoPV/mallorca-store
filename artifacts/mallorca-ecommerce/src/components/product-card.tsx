@@ -59,7 +59,11 @@ export function ProductCard({ product, className, showBranchAvailability = false
 
   const createFreshCart = async (activeBranchId: number) => {
     const session = await createSession.mutateAsync({ data: { branchId: activeBranchId } });
-    setCartSession(session.id, activeBranchId);
+    setCartSession(
+      session.id,
+      activeBranchId,
+      (session as { accessToken?: string }).accessToken ?? null,
+    );
     return session.id;
   };
 

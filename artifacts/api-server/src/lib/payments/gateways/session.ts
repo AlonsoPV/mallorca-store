@@ -301,13 +301,16 @@ async function settleFetchedPayment(input: {
 }): Promise<{ applied: boolean; reason: string; paymentStatus?: string }> {
   return db.transaction(async (tx) => {
     if (input.eventKey) {
-      await rememberPaymentEvent(tx, {
+      const eventResult = await rememberPaymentEvent(tx, {
         provider: input.provider,
         eventKey: input.eventKey,
         orderId: input.orderId,
         lookupId: input.lookupId,
         rawStatus: input.payment.rawStatus,
       });
+      if (eventResult === "duplicate_event") {
+        return { applied: false, reason: "duplicate_event" };
+      }
     }
     const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, input.orderId)).for("update");
     if (!order) return { applied: false, reason: "order_not_found" };
@@ -342,7 +345,7 @@ async function settleFetchedPayment(input: {
       .limit(1);
 
     if (outcome.action === "mark_paid") {
-      let inventoryCommittedAt = order.inventoryCommittedAt ?? now;
+      let inventoryCommittedAt: Date | null = order.inventoryCommittedAt ?? now;
       if (!order.inventoryCommittedAt) {
         try {
           await commitOrderReservations(tx, order.id, null);

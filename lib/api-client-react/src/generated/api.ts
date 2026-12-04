@@ -122,6 +122,7 @@ import type {
   StaffUsernameResolution,
   StorageUploadRequest,
   StorageUploadResponse,
+  SyncOrderPayment200,
   UpdateAdminInventory200,
   UpdateBranchAssignment200,
   UpdateInventoryAlert200,
@@ -2805,6 +2806,163 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getStartOrderPaymentMutationOptions(options));
+    }
+
+export const getSyncOrderPaymentUrl = (id: string,) => {
+
+
+
+
+  return `/api/orders/${id}/payment/sync`
+}
+
+/**
+ * Reconciles an online payment with the provider after the buyer returns. Captures an approved PayPal order if needed. Does not treat ?pago=ok as proof of payment.
+ */
+export const syncOrderPayment = async (id: string,
+    paymentStartInput?: PaymentStartInput, options?: Parameters<typeof customFetch>[1]): Promise<SyncOrderPayment200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SyncOrderPayment200>(getSyncOrderPaymentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(paymentStartInput)
+  }
+);}
+
+
+
+
+
+export const getSyncOrderPaymentMutationKey = () => ['syncOrderPayment'] as const;
+
+export const getSyncOrderPaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncOrderPayment>>, TError,SyncOrderPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncOrderPayment>>, TError,SyncOrderPaymentMutationVariables, TContext> => {
+
+const mutationKey = getSyncOrderPaymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncOrderPayment>>, SyncOrderPaymentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  syncOrderPayment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncOrderPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof syncOrderPayment>>>
+    export type SyncOrderPaymentMutationBody = BodyType<PaymentStartInput> | undefined
+    export type SyncOrderPaymentMutationError = ErrorType<unknown>
+    export type SyncOrderPaymentMutationVariables = {id: string;data?: BodyType<PaymentStartInput>}
+
+    export const useSyncOrderPayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncOrderPayment>>, TError,SyncOrderPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncOrderPayment>>,
+        TError,
+        SyncOrderPaymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSyncOrderPaymentMutationOptions(options));
+    }
+
+export const getReceivePaymentWebhookUrl = (provider: 'paypal' | 'mercado-pago',) => {
+
+
+
+
+  return `/api/webhooks/payments/${provider}`
+}
+
+/**
+ * Provider notifications for PayPal and Mercado Pago. Authenticated by provider signatures, not a user session. The order is never marked paid from a browser return URL.
+ */
+export const receivePaymentWebhook = async (provider: 'paypal' | 'mercado-pago', options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getReceivePaymentWebhookUrl(provider),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReceivePaymentWebhookMutationKey = () => ['receivePaymentWebhook'] as const;
+
+export const getReceivePaymentWebhookMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receivePaymentWebhook>>, TError,ReceivePaymentWebhookMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receivePaymentWebhook>>, TError,ReceivePaymentWebhookMutationVariables, TContext> => {
+
+const mutationKey = getReceivePaymentWebhookMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receivePaymentWebhook>>, ReceivePaymentWebhookMutationVariables> = (props) => {
+          const {provider} = props ?? {};
+
+          return  receivePaymentWebhook(provider,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceivePaymentWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof receivePaymentWebhook>>>
+
+    export type ReceivePaymentWebhookMutationError = ErrorType<void>
+    export type ReceivePaymentWebhookMutationVariables = {provider: 'paypal' | 'mercado-pago'}
+
+    export const useReceivePaymentWebhook = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receivePaymentWebhook>>, TError,ReceivePaymentWebhookMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receivePaymentWebhook>>,
+        TError,
+        ReceivePaymentWebhookMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReceivePaymentWebhookMutationOptions(options));
     }
 
 export const getGetOrderDetailsUrl = (id: string,) => {

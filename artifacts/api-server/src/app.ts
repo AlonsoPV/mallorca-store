@@ -45,18 +45,31 @@ app.use(
     },
   }),
 );
-app.use(
-  express.json({
-    // Careers CV is sent as base64 JSON; keep headroom for large PDFs.
-    limit: "100mb",
-    verify: (req, _res, buf) => {
-      if (req.url?.includes("/webhooks/payments")) {
-        (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
-      }
-    },
-  }),
-);
-app.use(express.urlencoded({ extended: true }));
+function isCareersApply(req: express.Request) {
+  const path = req.path || "";
+  const url = req.url || "";
+  return (
+    req.method === "POST" &&
+    (path === "/api/careers/apply" ||
+      path === "/careers/apply" ||
+      url.startsWith("/api/careers/apply") ||
+      url.startsWith("/careers/apply"))
+  );
+}
+
+const jsonVerify = (req: express.Request, _res: express.Response, buf: Buffer) => {
+  if (req.url?.includes("/webhooks/payments")) {
+    (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+  }
+};
+
+app.use((req, res, next) => {
+  if (isCareersApply(req)) {
+    return express.json({ limit: "25mb", verify: jsonVerify })(req, res, next);
+  }
+  return express.json({ limit: "1mb", verify: jsonVerify })(req, res, next);
+});
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 app.use(
   clerkMiddleware((req) => ({
     publishableKey: publishableKeyFromHost(

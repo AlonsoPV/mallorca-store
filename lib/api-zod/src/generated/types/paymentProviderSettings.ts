@@ -5,6 +5,7 @@
  * Core API for the Mallorca ecommerce storefront and admin.
  * OpenAPI spec version: 0.1.0
  */
+import type { PaymentProviderSettingsCredentialSource } from './paymentProviderSettingsCredentialSource';
 
 export interface PaymentProviderSettings {
   provider: string;
@@ -14,5 +15,5 @@ export interface PaymentProviderSettings {
   publicKeyMasked?: string | null;
   accessTokenConfigured: boolean;
   webhookSecretConfigured: boolean;
-  credentialSource?: "none" | "replit_secrets" | "admin" | "mixed";
+  credentialSource?: PaymentProviderSettingsCredentialSource;
 }

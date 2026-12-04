@@ -156,7 +156,7 @@ import {
   promotionValidationError,
   type PromotionInputData,
 } from "../lib/promotion-validation";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { publishCatalogChange } from "../lib/catalog-events";
 import {
   buildProductExportCsv,
@@ -838,6 +838,18 @@ router.delete("/admin/branches/:id/assignments/:userId", async (req, res): Promi
 router.get("/admin/category-responsibles", async (req, res): Promise<void> => {
   const branchId = req.query.branchId ? Number(req.query.branchId) : undefined;
   if (branchId != null && !(await canAccessBranch(req, branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  const accessible = await getAccessibleBranchIds(req);
+  if (accessible !== null && accessible.length === 0) {
+    res.json([]);
+    return;
+  }
+  if (branchId == null && accessible !== null) {
+    const rows = await db.select({ id: categoryResponsibleAssignmentsTable.id, branchId: categoryResponsibleAssignmentsTable.branchId, categoryId: categoryResponsibleAssignmentsTable.categoryId, category: categoriesTable.name, user: { id: usersTable.id, name: sql<string>`trim(concat(${usersTable.firstName}, ' ', ${usersTable.lastName}))`, email: usersTable.email, role: usersTable.role } })
+      .from(categoryResponsibleAssignmentsTable).innerJoin(categoriesTable, eq(categoryResponsibleAssignmentsTable.categoryId, categoriesTable.id)).innerJoin(usersTable, eq(categoryResponsibleAssignmentsTable.userId, usersTable.id))
+      .where(inArray(categoryResponsibleAssignmentsTable.branchId, accessible));
+    res.json(rows);
+    return;
+  }
   const filters = branchId == null ? undefined : eq(categoryResponsibleAssignmentsTable.branchId, branchId);
   const rows = await db.select({ id: categoryResponsibleAssignmentsTable.id, branchId: categoryResponsibleAssignmentsTable.branchId, categoryId: categoryResponsibleAssignmentsTable.categoryId, category: categoriesTable.name, user: { id: usersTable.id, name: sql<string>`trim(concat(${usersTable.firstName}, ' ', ${usersTable.lastName}))`, email: usersTable.email, role: usersTable.role } })
     .from(categoryResponsibleAssignmentsTable).innerJoin(categoriesTable, eq(categoryResponsibleAssignmentsTable.categoryId, categoriesTable.id)).innerJoin(usersTable, eq(categoryResponsibleAssignmentsTable.userId, usersTable.id)).where(filters);
@@ -987,7 +999,7 @@ router.get("/admin/orders", async (req, res): Promise<void> => {
   if (q.data.orderSource) filters.push(eq(ordersTable.orderSource, q.data.orderSource));
   if (q.data.from) filters.push(gte(ordersTable.scheduledStart, q.data.from));
   if (q.data.to) filters.push(lt(ordersTable.scheduledStart, q.data.to));
-  if (branchIds) filters.push(branchIds.length ? sql`${ordersTable.branchId} = ANY(${branchIds})` : sql`false`);
+  if (branchIds) filters.push(branchIds.length ? inArray(ordersTable.branchId, branchIds) : sql`false`);
   const rows = await db.select({
     id: ordersTable.id,
     orderNumber: ordersTable.orderNumber,
@@ -1455,7 +1467,7 @@ async function assertMenuScope(req: Parameters<typeof getRequestUser>[0], res: {
       res.status(403).json({ error: "Solo operación global puede cambiar el menú de toda la tienda." });
       return null;
     }
-  } else if (!(await canAccessBranch(req, parsed.branchId))) {
+  } else if (parsed.branchId == null || !(await canAccessBranch(req, parsed.branchId))) {
     res.status(403).json({ error: "No puedes editar el menú de esta sucursal." });
     return null;
   }
@@ -3183,7 +3195,7 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
     ? (branchIds.length ? inArray(branchProductsTable.branchId, branchIds) : sql`false`)
     : undefined;
   const orderBranchScope = branchIds
-    ? (branchIds.length ? sql`${ordersTable.branchId} = ANY(${branchIds})` : sql`false`)
+    ? (branchIds.length ? inArray(ordersTable.branchId, branchIds) : sql`false`)
     : undefined;
 
   const startOfToday = new Date();
@@ -3762,7 +3774,7 @@ router.get("/admin/import-jobs/:id", async (req, res): Promise<void> => {
 router.get("/admin/products/:id/promotions", async (req, res): Promise<void> => {
   const params = ListProductPromotionsParams.safeParse(req.params);
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: "Invalid product id" });
     return;
   }
   const [product] = await db
@@ -3775,6 +3787,19 @@ router.get("/admin/products/:id/promotions", async (req, res): Promise<void> => 
   }
 
   const accessibleBranchIds = await getAccessibleBranchIds(req);
+  const availability = await db
+    .select({ branchId: branchProductsTable.branchId })
+    .from(branchProductsTable)
+    .where(eq(branchProductsTable.productId, product.id));
+  if (
+    !productVisibleInScope(
+      availability.map((row) => row.branchId),
+      accessibleBranchIds,
+    )
+  ) {
+    res.status(404).json({ error: "Product not found" });
+    return;
+  }
   const rows = await db
     .select({
       promotion: promotionsTable,

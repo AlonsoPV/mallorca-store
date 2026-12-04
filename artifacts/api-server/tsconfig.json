@@ -4,12 +4,14 @@
     "incremental": true,
     "tsBuildInfoFile": ".tsbuildinfo",
     "outDir": "dist",
-    "rootDir": "src",
+    "rootDir": ".",
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["src"],
+  "include": ["src", "store-menu.mjs"],
   "references": [
     {
       "path": "../../lib/db"

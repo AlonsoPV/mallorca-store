@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "build": "vite build --config vite.config.ts",
-    "test": "node --experimental-strip-types --test src/lib/branch-flow.test.ts src/lib/slot-time.test.ts src/lib/availability-copy.test.ts src/lib/sign-in-security.test.ts src/lib/staff-credentials.test.ts src/lib/cart-recovery.test.ts src/lib/checkout-payment.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/branch-flow.test.ts src/lib/slot-time.test.ts src/lib/availability-copy.test.ts src/lib/sign-in-security.test.ts src/lib/staff-credentials.test.ts src/lib/cart-recovery.test.ts src/lib/checkout-payment.test.ts src/lib/admin-xlsx.test.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
+    "serve:prod": "node ./scripts/serve-prod.mjs",
+    "smoke:headers": "node ./scripts/smoke-serve-headers.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -78,7 +80,6 @@
   "dependencies": {
     "@clerk/localizations": "^3.37.8",
     "@clerk/react": "^6.15.2",
-    "@clerk/themes": "^2.4.57",
-    "xlsx": "^0.18.5"
+    "@clerk/themes": "^2.4.57"
   }
 }

@@ -13,7 +13,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
+import { z } from "zod";
 import {
   branchesTable,
   branchProductsTable,
@@ -226,6 +226,8 @@ export const cartsTable = pgTable("carts", {
   branchId: integer("branch_id")
     .notNull()
     .references(() => branchesTable.id),
+  /** Capability secret; required with cart id for guest cart access. */
+  accessToken: text("access_token"),
   status: cartStatusEnum("status").notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

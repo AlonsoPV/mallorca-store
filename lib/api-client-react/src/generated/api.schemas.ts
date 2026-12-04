@@ -1174,6 +1174,16 @@ export interface PaymentMethodConfigUpdate {
   sortOrder?: number;
 }
 
+export type PaymentProviderSettingsCredentialSource = typeof PaymentProviderSettingsCredentialSource[keyof typeof PaymentProviderSettingsCredentialSource];
+
+
+export const PaymentProviderSettingsCredentialSource = {
+  none: 'none',
+  replit_secrets: 'replit_secrets',
+  admin: 'admin',
+  mixed: 'mixed',
+} as const;
+
 export interface PaymentProviderSettings {
   provider: string;
   sandbox: boolean;
@@ -1182,7 +1192,7 @@ export interface PaymentProviderSettings {
   publicKeyMasked?: string | null;
   accessTokenConfigured: boolean;
   webhookSecretConfigured: boolean;
-  credentialSource?: "none" | "replit_secrets" | "admin" | "mixed";
+  credentialSource?: PaymentProviderSettingsCredentialSource;
 }
 
 export interface PaymentProviderSettingsInput {
@@ -2060,6 +2070,12 @@ export const ListCheckoutPaymentMethodsFulfillmentMethod = {
   pickup: 'pickup',
   delivery: 'delivery',
 } as const;
+
+export type SyncOrderPayment200 = {
+  applied?: boolean;
+  reason?: string;
+  paymentStatus?: string;
+};
 
 export type ListAdminOrdersParams = {
 status?: string;

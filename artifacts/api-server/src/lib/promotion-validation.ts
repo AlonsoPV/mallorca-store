@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import { z } from "zod";
 
 export const promotionInputSchema = z.object({
   name: z.string().min(1),

@@ -171,5 +171,19 @@ export function serializeStorefrontOrderDetails(
   branchName?: string | null,
   payment?: { providerCheckoutId?: string | null; providerPaymentId?: string | null } | null,
 ) {
-  return serializeAdminOrder(order, items, branchName, [], payment);
+  const full = serializeAdminOrder(order, items, branchName, [], payment);
+  // Public/guest responses must not leak staff-only fields or capability secrets.
+  const {
+    guestAccessToken: _guestAccessToken,
+    productionNotes: _productionNotes,
+    internalNotes: _internalNotes,
+    paymentNote: _paymentNote,
+    paidByUserId: _paidByUserId,
+    createdByUserId: _createdByUserId,
+    availabilityOverride: _availabilityOverride,
+    overrideReason: _overrideReason,
+    audit: _audit,
+    ...publicOrder
+  } = full;
+  return publicOrder;
 }

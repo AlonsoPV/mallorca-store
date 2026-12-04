@@ -15,7 +15,11 @@ interface CartContextType {
   setFulfillmentContext: (date: string, time: string) => void;
   clearFulfillmentContext: () => void;
   setFulfillmentMethod: (method: StorefrontFulfillmentMethod) => void;
-  setCartSession: (cartId: string | null, branchId: number | null) => void;
+  setCartSession: (
+    cartId: string | null,
+    branchId: number | null,
+    accessToken?: string | null,
+  ) => void;
   clearCartSession: () => void;
   openMiniCart: () => void;
   closeMiniCart: () => void;
@@ -56,7 +60,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [branchPickerOpen, setBranchPickerOpen] = useState(false);
   const branchWaiters = useRef<Array<(branchId: number | null) => void>>([]);
 
-  const setCartSession = (newCartId: string | null, newBranchId: number | null) => {
+  const setCartSession = (
+    newCartId: string | null,
+    newBranchId: number | null,
+    accessToken?: string | null,
+  ) => {
     setCartId(newCartId);
     if (newBranchId !== branchId) {
       setSelectedDate(null);
@@ -72,6 +80,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("mallorca_cart_id", newCartId);
     } else {
       localStorage.removeItem("mallorca_cart_id");
+      localStorage.removeItem("mallorca_cart_token");
+    }
+    if (accessToken) {
+      localStorage.setItem("mallorca_cart_token", accessToken);
+    } else if (!newCartId) {
+      localStorage.removeItem("mallorca_cart_token");
     }
     persistSelectedBranchId(localStorage, newBranchId);
   };
@@ -116,6 +130,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const clearCartSession = () => {
     setCartId(null);
     localStorage.removeItem("mallorca_cart_id");
+    localStorage.removeItem("mallorca_cart_token");
     clearFulfillmentContext();
   };
 

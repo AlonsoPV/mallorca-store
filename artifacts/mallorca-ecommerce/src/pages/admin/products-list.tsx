@@ -35,7 +35,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import * as XLSX from "xlsx";
+import { csvToMatrix, downloadXlsx } from "@/lib/admin-xlsx";
 import {
   AdminEmptyState,
   AdminError,
@@ -596,7 +596,7 @@ export default function AdminProductsList() {
     }
   };
 
-  const handleExport = async (format: "csv" | "xlsx", selectedOnly = false) => {
+  const handleExport = async (selectedOnly = false, format: "csv" | "xlsx" = "xlsx") => {
     if (!filtered.length) { toast({ title: "No hay productos para exportar" }); return; }
     try {
       const result = await exportProducts.mutateAsync({
@@ -609,12 +609,13 @@ export default function AdminProductsList() {
         },
       });
       if (format === "xlsx") {
-        const workbook = XLSX.read(result.content, { type: "string", raw: true });
-        XLSX.writeFile(workbook, result.filename.replace(/\.csv$/i, ".xlsx"));
+        const base = result.filename.replace(/\.csv$/i, "").replace(/\.xlsx$/i, "");
+        downloadXlsx(`${base}.xlsx`, csvToMatrix(result.content));
+        toast({ title: "Exportación Excel lista" });
       } else {
-        downloadText(result.filename, result.content);
+        downloadText(result.filename.endsWith(".csv") ? result.filename : `${result.filename}.csv`, result.content);
+        toast({ title: "Exportación CSV lista" });
       }
-      toast({ title: "Exportación lista" });
     } catch {
       toast({ title: "No se pudo exportar", variant: "destructive" });
     }
@@ -791,9 +792,10 @@ export default function AdminProductsList() {
                 variant="outline"
                 size="sm"
                 className="rounded-none px-2.5 md:h-10 md:px-4"
-                onClick={() => handleExport("xlsx")}
+                onClick={() => handleExport(false, "xlsx")}
                 disabled={exportProducts.isPending}
-                aria-label="Exportar"
+                aria-label="Exportar Excel"
+                title="También disponible como CSV desde la selección"
               >
                 <Download className="h-4 w-4 sm:mr-1.5 md:mr-2" />
                 <span className="hidden sm:inline">Exportar</span>
@@ -1077,9 +1079,17 @@ export default function AdminProductsList() {
                 size="sm"
                 variant="outline"
                 className="flex-1 rounded-none sm:flex-none"
-                onClick={() => handleExport("xlsx", true)}
+                onClick={() => handleExport(true, "xlsx")}
               >
                 Exportar selección
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="flex-1 rounded-none sm:flex-none"
+                onClick={() => handleExport(true, "csv")}
+              >
+                CSV
               </Button>
             </div>
           </div>
