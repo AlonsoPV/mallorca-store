@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -554,25 +555,35 @@ export const internalNotificationsTable = pgTable("internal_notifications", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const orderPaymentsTable = pgTable("order_payments", {
-  id: serial("id").primaryKey(),
-  orderId: text("order_id")
-    .notNull()
-    .references(() => ordersTable.id, { onDelete: "cascade" }),
-  method: paymentMethodEnum("method").notNull(),
-  provider: text("provider").notNull(),
-  amount: numeric("amount", { mode: "number" }).notNull(),
-  currency: text("currency").notNull().default("MXN"),
-  status: paymentStatusEnum("status").notNull().default("unpaid"),
-  providerPaymentId: text("provider_payment_id"),
-  providerCheckoutId: text("provider_checkout_id"),
-  recordedByUserId: text("recorded_by_user_id").references(() => usersTable.id, {
-    onDelete: "set null",
-  }),
-  note: text("note"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  paidAt: timestamp("paid_at", { withTimezone: true }),
-});
+export const orderPaymentsTable = pgTable(
+  "order_payments",
+  {
+    id: serial("id").primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => ordersTable.id, { onDelete: "cascade" }),
+    method: paymentMethodEnum("method").notNull(),
+    provider: text("provider").notNull(),
+    amount: numeric("amount", { mode: "number" }).notNull(),
+    currency: text("currency").notNull().default("MXN"),
+    status: paymentStatusEnum("status").notNull().default("unpaid"),
+    providerPaymentId: text("provider_payment_id"),
+    providerCheckoutId: text("provider_checkout_id"),
+    environment: text("environment").$type<"sandbox" | "live">(),
+    recordedByUserId: text("recorded_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "order_payments_environment_check",
+      sql`${table.environment} IS NULL OR ${table.environment} IN ('sandbox', 'live')`,
+    ),
+  ],
+);
 
 export const paymentMethodConfigsTable = pgTable("payment_method_configs", {
   code: text("code").primaryKey(),
