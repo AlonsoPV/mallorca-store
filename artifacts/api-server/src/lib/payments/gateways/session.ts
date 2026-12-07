@@ -7,7 +7,12 @@ import { writeOrderAudit } from "../../order-audit.ts";
 import { decideGatewayOutcome, shouldReuseCheckoutSession } from "./outcome.ts";
 import { createMercadoPagoGateway } from "./mercado-pago.ts";
 import { createPayPalGateway } from "./paypal.ts";
-import { enforceSandboxCredentials } from "../sandbox-lock.ts";
+import { assertValidPayPalReturnUrls } from "../public-url.ts";
+import {
+  enforceSandboxCredentials,
+  isLivePayPalUrl,
+  isSandboxPayPalUrl,
+} from "../sandbox-lock.ts";
 import { webhookEventInsertResult, webhookEventKey } from "./webhook-event.ts";
 import {
   gatewayCodeForMethod,
@@ -21,6 +26,7 @@ import {
 } from "./types.ts";
 import { PaymentGatewayError } from "./types.ts";
 import { pgCode } from "../../pg-code.ts";
+import type { PaymentEnvironmentMode } from "../credentials-env.ts";
 
 const gateways: Record<GatewayCode, PaymentGateway> = {
   MERCADO_PAGO: createMercadoPagoGateway(),
@@ -29,6 +35,36 @@ const gateways: Record<GatewayCode, PaymentGateway> = {
 
 export function getPaymentGateway(code: GatewayCode): PaymentGateway {
   return gateways[code];
+}
+
+export function detectPaymentEnvironment(input: {
+  environment?: string | null;
+  paymentLinkUrl?: string | null;
+}): PaymentEnvironmentMode | null {
+  if (input.environment === "sandbox" || input.environment === "live") {
+    return input.environment;
+  }
+  if (isSandboxPayPalUrl(input.paymentLinkUrl)) return "sandbox";
+  if (isLivePayPalUrl(input.paymentLinkUrl)) return "live";
+  return null;
+}
+
+export function assertMatchingOrderEnvironment(input: {
+  order: { id: string; paymentLinkUrl?: string | null };
+  payment?: { environment?: string | null } | null;
+  activeEnvironment: PaymentEnvironmentMode;
+}): void {
+  const orderEnv = detectPaymentEnvironment({
+    environment: input.payment?.environment ?? null,
+    paymentLinkUrl: input.order.paymentLinkUrl ?? null,
+  });
+  if (orderEnv && orderEnv !== input.activeEnvironment) {
+    throw new PaymentGatewayError(
+      "PAYMENT_ENVIRONMENT_MISMATCH",
+      `Order payment belongs to ${orderEnv} environment while active mode is ${input.activeEnvironment}`,
+      409,
+    );
+  }
 }
 
 function storefrontReturnUrls(base: string, orderId: string, token: string) {
@@ -130,7 +166,15 @@ export async function startGatewayCheckout(input: {
   }
   const credentials = enforceSandboxCredentials(input.credentials);
   const provider = credentials.provider;
+  const activeEnvironment: PaymentEnvironmentMode = credentials.sandbox ? "sandbox" : "live";
   const locked = await loadCheckoutLock(input.orderId, provider);
+
+  assertMatchingOrderEnvironment({
+    order: locked.order,
+    payment: locked.payment,
+    activeEnvironment,
+  });
+
   const existingCheckoutId = locked.payment?.providerCheckoutId?.trim();
   if (existingCheckoutId) {
     const settled = await reconcileGatewayPayment({ orderId: locked.order.id, credentials });
@@ -146,6 +190,7 @@ export async function startGatewayCheckout(input: {
         eventKey: `return:${locked.order.id}:${existingCheckoutId}`,
         lookupId: existingCheckoutId,
         source: "return",
+        environment: activeEnvironment,
       });
       if (captured.paymentStatus === "paid") {
         throw new PaymentGatewayError("PAYMENT_ALREADY_RECORDED", "Payment already recorded", 409);
@@ -156,6 +201,7 @@ export async function startGatewayCheckout(input: {
         {
           orderId: locked.order.id,
           provider,
+          environment: activeEnvironment,
           paypalOrderId: locked.session.providerReference,
           stage: "checkout_reuse",
         },
@@ -172,10 +218,14 @@ export async function startGatewayCheckout(input: {
     }
   }
   const urls = storefrontReturnUrls(input.storefrontBase, locked.order.id, locked.order.guestAccessToken);
+  if (provider === "PAYPAL") {
+    assertValidPayPalReturnUrls(urls);
+  }
   logger.info(
     {
       orderId: locked.order.id,
       provider,
+      environment: activeEnvironment,
       stage: "checkout_create",
       amount: locked.order.total,
       currency: "MXN",
@@ -217,6 +267,7 @@ export async function startGatewayCheckout(input: {
         .update(orderPaymentsTable)
         .set({
           provider,
+          environment: activeEnvironment,
           status: "processing",
           providerCheckoutId: session.providerReference,
           providerPaymentId: session.providerReference,
@@ -227,6 +278,7 @@ export async function startGatewayCheckout(input: {
         orderId: order.id,
         method: order.paymentMethod ?? provider,
         provider,
+        environment: activeEnvironment,
         amount: order.total,
         currency: "MXN",
         status: "processing",
@@ -238,13 +290,18 @@ export async function startGatewayCheckout(input: {
       tx,
       orderId: order.id,
       action: "PAYMENT_GATEWAY_STARTED",
-      payload: { provider, providerReference: session.providerReference },
+      payload: {
+        provider,
+        environment: activeEnvironment,
+        providerReference: session.providerReference,
+      },
     });
   });
   logger.info(
     {
       orderId: locked.order.id,
       provider,
+      environment: activeEnvironment,
       paypalOrderId: session.providerReference,
       stage: "checkout_created",
     },
@@ -261,6 +318,7 @@ async function rememberPaymentEvent(
     orderId: string;
     lookupId: string;
     rawStatus: string;
+    environment: PaymentEnvironmentMode;
   },
 ): Promise<"applied" | "duplicate_event"> {
   try {
@@ -274,6 +332,7 @@ async function rememberPaymentEvent(
         payload: {
           lookupId: input.lookupId,
           rawStatus: input.rawStatus,
+          environment: input.environment,
         },
       })
       .onConflictDoNothing({
@@ -298,6 +357,7 @@ async function settleFetchedPayment(input: {
   eventKey: string | null;
   lookupId: string;
   source: "webhook" | "return";
+  environment: PaymentEnvironmentMode;
 }): Promise<{ applied: boolean; reason: string; paymentStatus?: string }> {
   return db.transaction(async (tx) => {
     if (input.eventKey) {
@@ -307,6 +367,7 @@ async function settleFetchedPayment(input: {
         orderId: input.orderId,
         lookupId: input.lookupId,
         rawStatus: input.payment.rawStatus,
+        environment: input.environment,
       });
       if (eventResult === "duplicate_event") {
         return { applied: false, reason: "duplicate_event" };
@@ -316,17 +377,51 @@ async function settleFetchedPayment(input: {
     if (!order) return { applied: false, reason: "order_not_found" };
     const methodProvider = gatewayCodeForMethod(order.paymentMethod);
     if (methodProvider !== input.provider) return { applied: false, reason: "provider_mismatch" };
+
+    const [existing] = await tx
+      .select()
+      .from(orderPaymentsTable)
+      .where(eq(orderPaymentsTable.orderId, order.id))
+      .orderBy(desc(orderPaymentsTable.id))
+      .limit(1);
+
+    assertMatchingOrderEnvironment({
+      order,
+      payment: existing,
+      activeEnvironment: input.environment,
+    });
+
+    const referenced = input.payment.externalReference?.trim();
+    if (referenced && referenced !== order.id) {
+      logger.warn(
+        {
+          orderId: order.id,
+          externalReference: referenced,
+          provider: input.provider,
+          stage: "settle_reference_mismatch",
+        },
+        "payment external reference mismatch ignored",
+      );
+      return { applied: false, reason: "reference_mismatch", paymentStatus: order.paymentStatus };
+    }
+
     const outcome = decideGatewayOutcome({
       orderTotal: Number(order.total),
       paymentStatus: order.paymentStatus,
       payment: input.payment,
     });
     if (outcome.action === "ignore") {
-      if (outcome.reason === "amount" || outcome.reason === "currency") {
+      if (
+        outcome.reason === "amount" ||
+        outcome.reason === "currency" ||
+        outcome.reason === "missing_amount" ||
+        outcome.reason === "missing_currency"
+      ) {
         logger.warn(
           {
             orderId: order.id,
             provider: input.provider,
+            environment: input.environment,
             reason: outcome.reason,
             paypalOrderId: input.payment.checkoutId,
             stage: "settle_ignored",
@@ -337,24 +432,21 @@ async function settleFetchedPayment(input: {
       return { applied: false, reason: outcome.reason, paymentStatus: order.paymentStatus };
     }
     const now = new Date();
-    const [existing] = await tx
-      .select()
-      .from(orderPaymentsTable)
-      .where(eq(orderPaymentsTable.orderId, order.id))
-      .orderBy(desc(orderPaymentsTable.id))
-      .limit(1);
+    let inventoryCommitError: string | null = null;
+    let inventoryCommittedAt: Date | null = order.inventoryCommittedAt ?? null;
 
     if (outcome.action === "mark_paid") {
-      let inventoryCommittedAt: Date | null = order.inventoryCommittedAt ?? now;
       if (!order.inventoryCommittedAt) {
         try {
           await commitOrderReservations(tx, order.id, null);
+          inventoryCommittedAt = now;
         } catch (error) {
           inventoryCommittedAt = order.inventoryCommittedAt ?? null;
+          inventoryCommitError = error instanceof Error ? error.message.slice(0, 200) : "commit_failed";
           logger.error(
             {
               orderId: order.id,
-              message: error instanceof Error ? error.message.slice(0, 200) : undefined,
+              message: inventoryCommitError,
             },
             "inventory commit failed after captured payment; marking paid anyway",
           );
@@ -402,6 +494,7 @@ async function settleFetchedPayment(input: {
         .update(orderPaymentsTable)
         .set({
           provider: input.provider,
+          environment: existing.environment ?? input.environment,
           status: nextStatus,
           providerPaymentId: input.payment.providerPaymentId,
           providerCheckoutId: input.payment.checkoutId || existing.providerCheckoutId,
@@ -414,6 +507,7 @@ async function settleFetchedPayment(input: {
         orderId: order.id,
         method: order.paymentMethod ?? input.provider,
         provider: input.provider,
+        environment: input.environment,
         amount: outcome.action === "mark_paid" ? outcome.amount : Number(order.total),
         currency: "MXN",
         status: nextStatus,
@@ -433,6 +527,7 @@ async function settleFetchedPayment(input: {
               lookupId: input.lookupId,
               rawStatus: input.payment.rawStatus,
               providerPaymentId: input.payment.providerPaymentId,
+              environment: input.environment,
             },
           })
           .where(
@@ -451,17 +546,21 @@ async function settleFetchedPayment(input: {
       action: "PAYMENT_RECORDED",
       payload: {
         provider: input.provider,
+        environment: input.environment,
         source: input.source,
         outcome: outcome.action,
         providerPaymentId: input.payment.providerPaymentId,
         paypalOrderId: input.payment.checkoutId,
         rawStatus: input.payment.rawStatus,
+        inventoryCommitted: Boolean(inventoryCommittedAt),
+        ...(inventoryCommitError ? { inventoryCommitError } : {}),
       },
     });
     logger.info(
       {
         orderId: order.id,
         provider: input.provider,
+        environment: input.environment,
         outcome: outcome.action,
         paypalOrderId: input.payment.checkoutId,
         captureId: input.payment.providerPaymentId,
@@ -480,10 +579,14 @@ export async function applyGatewayWebhook(input: {
   request: GatewayWebhookRequest;
 }): Promise<{ applied: boolean; reason: string }> {
   const credentials = enforceSandboxCredentials(input.credentials);
+  const activeEnvironment: PaymentEnvironmentMode = credentials.sandbox ? "sandbox" : "live";
   const gateway = getPaymentGateway(input.provider);
   const verified = await gateway.verifyWebhook(credentials, input.request);
   if (!verified) {
-    logger.warn({ provider: input.provider, stage: "webhook_verify" }, "payment webhook rejected");
+    logger.warn(
+      { provider: input.provider, environment: activeEnvironment, stage: "webhook_verify" },
+      "payment webhook rejected",
+    );
     throw new PaymentGatewayError("PAYMENT_WEBHOOK_INVALID", "Invalid payment webhook", 401);
   }
   const event = gateway.parseWebhook(input.request);
@@ -492,6 +595,7 @@ export async function applyGatewayWebhook(input: {
   logger.info(
     {
       provider: input.provider,
+      environment: activeEnvironment,
       lookupId: event.lookupId,
       eventKey,
       stage: "webhook_fetch",
@@ -508,6 +612,7 @@ export async function applyGatewayWebhook(input: {
     eventKey,
     lookupId: event.lookupId,
     source: "webhook",
+    environment: activeEnvironment,
   });
 }
 
@@ -517,6 +622,7 @@ export async function reconcileGatewayPayment(input: {
   checkoutId?: string | null;
 }): Promise<{ applied: boolean; reason: string; paymentStatus: string }> {
   const credentials = enforceSandboxCredentials(input.credentials);
+  const activeEnvironment: PaymentEnvironmentMode = credentials.sandbox ? "sandbox" : "live";
   const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, input.orderId));
   if (!order) throw new PaymentGatewayError("ORDER_NOT_FOUND", "Order not found", 404);
   const provider = gatewayCodeForMethod(order.paymentMethod);
@@ -536,6 +642,13 @@ export async function reconcileGatewayPayment(input: {
     .where(eq(orderPaymentsTable.orderId, order.id))
     .orderBy(desc(orderPaymentsTable.id))
     .limit(1);
+
+  assertMatchingOrderEnvironment({
+    order,
+    payment: row,
+    activeEnvironment,
+  });
+
   const lookupId = row?.providerCheckoutId?.trim() || input.checkoutId?.trim() || "";
   if (!lookupId) {
     return { applied: false, reason: "missing_checkout", paymentStatus: order.paymentStatus };
@@ -544,6 +657,7 @@ export async function reconcileGatewayPayment(input: {
     {
       orderId: order.id,
       provider,
+      environment: activeEnvironment,
       paypalOrderId: lookupId,
       stage: "return_reconcile",
     },
@@ -565,6 +679,7 @@ export async function reconcileGatewayPayment(input: {
     eventKey: `return:${order.id}:${lookupId}`,
     lookupId,
     source: "return",
+    environment: activeEnvironment,
   });
   return {
     applied: result.applied,

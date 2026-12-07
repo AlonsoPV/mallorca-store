@@ -920,6 +920,21 @@ paths:
             schema: { $ref: "#/components/schemas/PaymentProviderSettingsInput" }
       responses:
         "200": { description: Provider settings, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentProviderSettings" } } } }
+    delete:
+      operationId: clearAdminPaymentProvider
+      tags: [admin]
+      parameters: [{ name: provider, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Provider settings after clearing legacy DB record, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentProviderSettings" } } } }
+        "404": { description: Unknown provider, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/payment-providers/{provider}/verify:
+    post:
+      operationId: verifyAdminPaymentProvider
+      tags: [admin]
+      parameters: [{ name: provider, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Non-financial credential verification result, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentProviderVerification" } } } }
+        "404": { description: Unknown provider, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/branches:
     get:
       operationId: listAdminBranches
@@ -2539,7 +2554,30 @@ components:
         accessTokenConfigured: { type: boolean }
         webhookSecretConfigured: { type: boolean }
         credentialSource: { type: string, enum: [none, replit_secrets, admin, mixed] }
+        effectiveSource: { type: string, enum: [none, replit_secrets, admin] }
+        environment: { type: string, enum: [sandbox, live, conflict] }
+        environmentExplicit: { type: boolean }
+        conflict: { type: ["string", "null"] }
+        legacyDbSettingsIgnored: { type: boolean }
+        legacyDbSandbox: { type: ["boolean", "null"] }
+        oauthStatus: { type: string, enum: [untested, verified, mismatch] }
+        productionLiveReady: { type: boolean }
+        productionBlockReason: { type: ["string", "null"] }
       required: [provider, sandbox, configured, accessTokenConfigured, webhookSecretConfigured]
+    PaymentProviderVerification:
+      type: object
+      properties:
+        ok: { type: boolean }
+        provider: { type: string }
+        environment: { type: string, enum: [sandbox, live, conflict] }
+        host: { type: string }
+        oauthStatus: { type: string, enum: [untested, verified, mismatch, error] }
+        webhookIdConfigured: { type: boolean }
+        productionLiveReady: { type: boolean }
+        productionBlockReason: { type: ["string", "null"] }
+        errorCode: { type: ["string", "null"] }
+        message: { type: string }
+      required: [ok, provider, environment, host, oauthStatus, webhookIdConfigured, productionLiveReady, message]
     PaymentProviderSettingsInput:
       type: object
       properties:
@@ -2760,6 +2798,8 @@ components:
         providerPaymentId: { type: ["string", "null"] }
         paymentNote: { type: ["string", "null"] }
         paymentLinkUrl: { type: ["string", "null"] }
+        paymentEnvironment: { type: ["string", "null"], enum: [sandbox, live, null] }
+        paymentLinkIsSandbox: { type: boolean }
         amountPaid: { type: number }
         paidAt: { type: ["string", "null"], format: date-time }
         paidByUserId: { type: ["string", "null"] }

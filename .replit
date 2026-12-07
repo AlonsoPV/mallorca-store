@@ -27,7 +27,8 @@ channel = "stable-25_05"
 # Set INITIAL_ADMIN_EMAIL in Replit Secrets (not in tracked config).
 
 [userenv.production]
-PUBLIC_APP_URL = "https://mallorca-ecommerce.replit.app"
+PUBLIC_APP_URL = "https://pasteleria-mallorca.mx"
+STOREFRONT_PUBLIC_URL = "https://pasteleria-mallorca.mx"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-f43bb785-9658-403d-aa4a-a387dfdf0ba8"

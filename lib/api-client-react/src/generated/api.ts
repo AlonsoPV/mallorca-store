@@ -101,6 +101,7 @@ import type {
   PaymentMethodConfigUpdate,
   PaymentProviderSettings,
   PaymentProviderSettingsInput,
+  PaymentProviderVerification,
   PaymentStart,
   PaymentStartInput,
   ProductBulkInput,
@@ -4421,6 +4422,142 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateAdminPaymentProviderMutationOptions(options));
+    }
+
+export const getClearAdminPaymentProviderUrl = (provider: string,) => {
+
+
+
+
+  return `/api/admin/payment-providers/${provider}`
+}
+
+export const clearAdminPaymentProvider = async (provider: string, options?: Parameters<typeof customFetch>[1]): Promise<PaymentProviderSettings> => {
+
+  return customFetch<PaymentProviderSettings>(getClearAdminPaymentProviderUrl(provider),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getClearAdminPaymentProviderMutationKey = () => ['clearAdminPaymentProvider'] as const;
+
+export const getClearAdminPaymentProviderMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAdminPaymentProvider>>, TError,ClearAdminPaymentProviderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearAdminPaymentProvider>>, TError,ClearAdminPaymentProviderMutationVariables, TContext> => {
+
+const mutationKey = getClearAdminPaymentProviderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearAdminPaymentProvider>>, ClearAdminPaymentProviderMutationVariables> = (props) => {
+          const {provider} = props ?? {};
+
+          return  clearAdminPaymentProvider(provider,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearAdminPaymentProviderMutationResult = NonNullable<Awaited<ReturnType<typeof clearAdminPaymentProvider>>>
+
+    export type ClearAdminPaymentProviderMutationError = ErrorType<ErrorResponse>
+    export type ClearAdminPaymentProviderMutationVariables = {provider: string}
+
+    export const useClearAdminPaymentProvider = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAdminPaymentProvider>>, TError,ClearAdminPaymentProviderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof clearAdminPaymentProvider>>,
+        TError,
+        ClearAdminPaymentProviderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClearAdminPaymentProviderMutationOptions(options));
+    }
+
+export const getVerifyAdminPaymentProviderUrl = (provider: string,) => {
+
+
+
+
+  return `/api/admin/payment-providers/${provider}/verify`
+}
+
+export const verifyAdminPaymentProvider = async (provider: string, options?: Parameters<typeof customFetch>[1]): Promise<PaymentProviderVerification> => {
+
+  return customFetch<PaymentProviderVerification>(getVerifyAdminPaymentProviderUrl(provider),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getVerifyAdminPaymentProviderMutationKey = () => ['verifyAdminPaymentProvider'] as const;
+
+export const getVerifyAdminPaymentProviderMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAdminPaymentProvider>>, TError,VerifyAdminPaymentProviderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyAdminPaymentProvider>>, TError,VerifyAdminPaymentProviderMutationVariables, TContext> => {
+
+const mutationKey = getVerifyAdminPaymentProviderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyAdminPaymentProvider>>, VerifyAdminPaymentProviderMutationVariables> = (props) => {
+          const {provider} = props ?? {};
+
+          return  verifyAdminPaymentProvider(provider,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyAdminPaymentProviderMutationResult = NonNullable<Awaited<ReturnType<typeof verifyAdminPaymentProvider>>>
+
+    export type VerifyAdminPaymentProviderMutationError = ErrorType<ErrorResponse>
+    export type VerifyAdminPaymentProviderMutationVariables = {provider: string}
+
+    export const useVerifyAdminPaymentProvider = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAdminPaymentProvider>>, TError,VerifyAdminPaymentProviderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof verifyAdminPaymentProvider>>,
+        TError,
+        VerifyAdminPaymentProviderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVerifyAdminPaymentProviderMutationOptions(options));
     }
 
 export const getListAdminBranchesUrl = () => {

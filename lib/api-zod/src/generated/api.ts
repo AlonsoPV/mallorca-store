@@ -2113,6 +2113,8 @@ export const CreateOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2242,6 +2244,8 @@ export const GetOrderDetailsResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2326,6 +2330,8 @@ export const GetGuestOrderDetailsResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2623,6 +2629,8 @@ export const CreateAdminOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2896,7 +2904,16 @@ export const GetAdminPaymentProviderResponse = zod.object({
   "publicKeyMasked": zod.string().nullish(),
   "accessTokenConfigured": zod.boolean(),
   "webhookSecretConfigured": zod.boolean(),
-  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional()
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional(),
+  "effectiveSource": zod.enum(['none', 'replit_secrets', 'admin']).optional(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']).optional(),
+  "environmentExplicit": zod.boolean().optional(),
+  "conflict": zod.string().nullish(),
+  "legacyDbSettingsIgnored": zod.boolean().optional(),
+  "legacyDbSandbox": zod.boolean().nullish(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch']).optional(),
+  "productionLiveReady": zod.boolean().optional(),
+  "productionBlockReason": zod.string().nullish()
 })
 
 
@@ -2918,7 +2935,58 @@ export const UpdateAdminPaymentProviderResponse = zod.object({
   "publicKeyMasked": zod.string().nullish(),
   "accessTokenConfigured": zod.boolean(),
   "webhookSecretConfigured": zod.boolean(),
-  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional()
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional(),
+  "effectiveSource": zod.enum(['none', 'replit_secrets', 'admin']).optional(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']).optional(),
+  "environmentExplicit": zod.boolean().optional(),
+  "conflict": zod.string().nullish(),
+  "legacyDbSettingsIgnored": zod.boolean().optional(),
+  "legacyDbSandbox": zod.boolean().nullish(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch']).optional(),
+  "productionLiveReady": zod.boolean().optional(),
+  "productionBlockReason": zod.string().nullish()
+})
+
+
+export const ClearAdminPaymentProviderParams = zod.object({
+  "provider": zod.coerce.string()
+})
+
+export const ClearAdminPaymentProviderResponse = zod.object({
+  "provider": zod.string(),
+  "sandbox": zod.boolean(),
+  "configured": zod.boolean(),
+  "publicKeyMasked": zod.string().nullish(),
+  "accessTokenConfigured": zod.boolean(),
+  "webhookSecretConfigured": zod.boolean(),
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional(),
+  "effectiveSource": zod.enum(['none', 'replit_secrets', 'admin']).optional(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']).optional(),
+  "environmentExplicit": zod.boolean().optional(),
+  "conflict": zod.string().nullish(),
+  "legacyDbSettingsIgnored": zod.boolean().optional(),
+  "legacyDbSandbox": zod.boolean().nullish(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch']).optional(),
+  "productionLiveReady": zod.boolean().optional(),
+  "productionBlockReason": zod.string().nullish()
+})
+
+
+export const VerifyAdminPaymentProviderParams = zod.object({
+  "provider": zod.coerce.string()
+})
+
+export const VerifyAdminPaymentProviderResponse = zod.object({
+  "ok": zod.boolean(),
+  "provider": zod.string(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']),
+  "host": zod.string(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch', 'error']),
+  "webhookIdConfigured": zod.boolean(),
+  "productionLiveReady": zod.boolean(),
+  "productionBlockReason": zod.string().nullish(),
+  "errorCode": zod.string().nullish(),
+  "message": zod.string()
 })
 
 
@@ -5374,6 +5442,8 @@ export const GetAdminOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -5481,6 +5551,8 @@ export const UpdateAdminOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -5574,6 +5646,8 @@ export const RecordAdminOrderPaymentResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),

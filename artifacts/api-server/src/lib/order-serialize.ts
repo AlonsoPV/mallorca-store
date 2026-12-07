@@ -1,3 +1,5 @@
+import { isLivePayPalUrl, isSandboxPayPalUrl } from "./payments/sandbox-lock.ts";
+
 type OrderItemRow = {
   id: number;
   productId: number | null;
@@ -115,9 +117,22 @@ export function serializeAdminOrder(
   items: Array<OrderItemRow & { imageUrl?: string | null }>,
   branchName?: string | null,
   audit: ReturnType<typeof serializeAuditEvents> = [],
-  payment?: { providerCheckoutId?: string | null; providerPaymentId?: string | null } | null,
+  payment?: {
+    providerCheckoutId?: string | null;
+    providerPaymentId?: string | null;
+    environment?: string | null;
+  } | null,
 ) {
   const snapshot = order.deliveryAddressSnapshot;
+  const paymentLinkIsSandbox = isSandboxPayPalUrl(order.paymentLinkUrl);
+  const paymentEnvironment: "sandbox" | "live" | null =
+    payment?.environment === "sandbox" || payment?.environment === "live"
+      ? payment.environment
+      : paymentLinkIsSandbox
+        ? "sandbox"
+        : isLivePayPalUrl(order.paymentLinkUrl)
+          ? "live"
+          : null;
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -131,6 +146,8 @@ export function serializeAdminOrder(
     providerPaymentId: payment?.providerPaymentId ?? order.paymentReference ?? null,
     paymentNote: order.paymentNote ?? null,
     paymentLinkUrl: order.paymentLinkUrl ?? null,
+    paymentEnvironment,
+    paymentLinkIsSandbox,
     amountPaid: asNumber(order.amountPaid, 0),
     paidAt: order.paidAt ?? null,
     paidByUserId: order.paidByUserId ?? null,
@@ -169,7 +186,11 @@ export function serializeStorefrontOrderDetails(
   order: OrderRow,
   items: Array<OrderItemRow & { imageUrl?: string | null }>,
   branchName?: string | null,
-  payment?: { providerCheckoutId?: string | null; providerPaymentId?: string | null } | null,
+  payment?: {
+    providerCheckoutId?: string | null;
+    providerPaymentId?: string | null;
+    environment?: string | null;
+  } | null,
 ) {
   const full = serializeAdminOrder(order, items, branchName, [], payment);
   // Public/guest responses must not leak staff-only fields or capability secrets.

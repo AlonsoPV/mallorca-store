@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAppAuth } from "@/lib/app-auth";
 import { toastStorefrontMessage } from "@/components/storefront-notice";
-import { isSettledPaymentError, paymentSyncShouldStop, paypalReturnCheckoutId } from "@/lib/checkout-payment";
+import { isSettledPaymentError, orderHasSandboxPayment, paymentSyncShouldStop, paypalReturnCheckoutId } from "@/lib/checkout-payment";
 import {
   money,
   purchaseResult,
@@ -287,7 +287,8 @@ export default function OrderDetailsPage() {
     );
   const result = purchaseResult(order);
   const branch = confirmation.data;
-  const canPayOnline = canRetryOnlinePayment(order);
+  const sandboxHistorical = orderHasSandboxPayment(order);
+  const canPayOnline = !sandboxHistorical && canRetryOnlinePayment(order);
   const returnNotice = order.paymentStatus === "paid" ? null : PAYMENT_RETURN_COPY[paymentReturn];
   const payLabel = paymentLabels[order.paymentMethod || ""] || "en línea";
   const Icon =
@@ -338,6 +339,14 @@ export default function OrderDetailsPage() {
               ) : (
                 returnNotice
               )}
+            </p>
+          ) : null}
+          {sandboxHistorical && order.paymentStatus !== "paid" ? (
+            <p
+              role="status"
+              className="mx-auto mt-5 max-w-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            >
+              Este pedido tiene un enlace de pago de pruebas (Sandbox) y no puede completarse en línea. Contáctanos para recibir una nueva liga de pago o confirmar en sucursal.
             </p>
           ) : null}
           <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">

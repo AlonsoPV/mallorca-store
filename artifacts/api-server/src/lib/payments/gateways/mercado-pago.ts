@@ -110,7 +110,7 @@ function notificationId(input: GatewayWebhookRequest): string | null {
 }
 
 export function createMercadoPagoGateway(http: GatewayHttp = defaultGatewayHttp): PaymentGateway {
-  const call = sandboxGuardedHttp(http);
+  const call = sandboxGuardedHttp(http, "MERCADO_PAGO");
   return {
     code: "MERCADO_PAGO",
     async createCheckout(credentials, input: CreateCheckoutInput) {

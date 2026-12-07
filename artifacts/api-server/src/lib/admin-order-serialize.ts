@@ -67,6 +67,7 @@ export async function loadAdminOrder(orderId: string) {
     .select({
       providerCheckoutId: orderPaymentsTable.providerCheckoutId,
       providerPaymentId: orderPaymentsTable.providerPaymentId,
+      environment: orderPaymentsTable.environment,
     })
     .from(orderPaymentsTable)
     .where(eq(orderPaymentsTable.orderId, order.id))

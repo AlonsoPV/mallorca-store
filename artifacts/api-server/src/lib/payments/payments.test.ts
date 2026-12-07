@@ -6,12 +6,24 @@ import {
   resolveAvailableMethods,
 } from "./catalog.ts";
 import {
+  buildGatewayInspection,
   credentialsFromEnv,
   describeCredentialSource,
+  isGatewayInspectionReady,
   overlayGatewayCredentials,
   paymentSandboxFromEnv,
+  resolveProviderEnvironment,
 } from "./credentials-env.ts";
-import { enforceSandboxCredentials, livePaymentsBlocked } from "./sandbox-lock.ts";
+import {
+  assertPayPalApproveUrl,
+  enforceSandboxCredentials,
+  isSandboxPayPalUrl,
+  livePaymentsBlocked,
+} from "./sandbox-lock.ts";
+import {
+  assertValidPayPalReturnUrls,
+  resolveConfiguredPublicOrigin,
+} from "./public-url.ts";
 import { PaymentGatewayError } from "./gateways/types.ts";
 import { webhookEventInsertResult, webhookEventKey } from "./gateways/webhook-event.ts";
 import { createMercadoPagoProvider, createPayPalProvider } from "./providers.ts";
@@ -355,6 +367,136 @@ describe("environment credential overlay", () => {
       (error: unknown) => error instanceof PaymentGatewayError && error.code === "PAYMENT_LIVE_BLOCKED",
     );
     restoreEnv();
+  });
+
+  it("fails closed when PAYMENT_ENVIRONMENT and PAYPAL_ENVIRONMENT contradict each other or have invalid values", () => {
+    process.env.PAYMENT_ENVIRONMENT = "sandbox";
+    process.env.PAYPAL_ENVIRONMENT = "live";
+    process.env.PAYPAL_CLIENT_ID = "live-id";
+    process.env.PAYPAL_CLIENT_SECRET = "live-sec";
+    process.env.PAYPAL_WEBHOOK_ID = "WH-1";
+    const conflictRes = resolveProviderEnvironment("PAYPAL");
+    assert.equal(conflictRes.effective, "conflict");
+    assert.equal(conflictRes.sandbox, true);
+    assert.match(conflictRes.conflict ?? "", /PAYMENT_CONFIG_CONFLICT/);
+
+    const inspection = buildGatewayInspection("PAYPAL", null);
+    assert.equal(inspection.environment, "conflict");
+    assert.equal(inspection.productionLiveReady, false);
+    assert.equal(isGatewayInspectionReady(inspection, { ...process.env, NODE_ENV: "production" }), false);
+
+    process.env.PAYMENT_ENVIRONMENT = "staging";
+    delete process.env.PAYPAL_ENVIRONMENT;
+    assert.equal(resolveProviderEnvironment("PAYPAL").effective, "conflict");
+    restoreEnv();
+  });
+
+  it("gives atomic priority to Replit Secrets over stale DB Sandbox settings without field mixing", () => {
+    process.env.PAYPAL_ENVIRONMENT = "live";
+    delete process.env.PAYMENT_ENVIRONMENT;
+    process.env.PAYPAL_CLIENT_ID = "live-client";
+    process.env.PAYPAL_CLIENT_SECRET = "live-secret";
+    process.env.PAYPAL_WEBHOOK_ID = "WH-LIVE";
+
+    const staleDb = {
+      provider: "PAYPAL" as const,
+      sandbox: true,
+      publicKey: "old-sandbox-client",
+      secret: "old-sandbox-secret",
+      webhookSecret: "old-sandbox-wh",
+    };
+
+    const inspection = buildGatewayInspection("PAYPAL", staleDb, { ...process.env, NODE_ENV: "production" });
+    assert.equal(inspection.credentials.sandbox, false);
+    assert.equal(inspection.credentials.publicKey, "live-client");
+    assert.equal(inspection.credentials.secret, "live-secret");
+    assert.equal(inspection.credentials.webhookSecret, "WH-LIVE");
+    assert.equal(inspection.effectiveSource, "replit_secrets");
+    assert.equal(inspection.legacyDbSettingsIgnored, true);
+    assert.equal(inspection.legacyDbSandbox, true);
+    assert.equal(inspection.productionLiveReady, true);
+    restoreEnv();
+  });
+
+  it("does not mix DB webhook/publicKey with Replit Secrets when Secrets omits webhookId", () => {
+    process.env.PAYPAL_ENVIRONMENT = "live";
+    process.env.PAYPAL_CLIENT_ID = "live-client";
+    process.env.PAYPAL_CLIENT_SECRET = "live-secret";
+    delete process.env.PAYPAL_WEBHOOK_ID;
+
+    const staleDb = {
+      provider: "PAYPAL" as const,
+      sandbox: true,
+      publicKey: "old-db-id",
+      secret: "old-db-sec",
+      webhookSecret: "old-db-wh",
+    };
+
+    const inspection = buildGatewayInspection("PAYPAL", staleDb, { ...process.env, NODE_ENV: "production" });
+    assert.equal(inspection.credentials.webhookSecret, null);
+    assert.equal(inspection.webhookConfigured, false);
+    assert.equal(inspection.productionLiveReady, false);
+    assert.match(inspection.productionBlockReason ?? "", /PAYPAL_WEBHOOK_ID_REQUIRED/);
+    restoreEnv();
+  });
+
+  it("isolates MERCADOPAGO_ENVIRONMENT from PAYPAL_ENVIRONMENT", () => {
+    delete process.env.PAYMENT_ENVIRONMENT;
+    process.env.PAYPAL_ENVIRONMENT = "live";
+    process.env.MERCADOPAGO_ENVIRONMENT = "sandbox";
+    assert.equal(resolveProviderEnvironment("PAYPAL").effective, "live");
+    assert.equal(resolveProviderEnvironment("MERCADO_PAGO").effective, "sandbox");
+    restoreEnv();
+  });
+
+  it("requires explicit live and non-localhost https public URLs in production", () => {
+    assert.throws(
+      () =>
+        resolveConfiguredPublicOrigin("STOREFRONT_PUBLIC_URL", {
+          NODE_ENV: "production",
+        } as NodeJS.ProcessEnv),
+      (err: unknown) => err instanceof PaymentGatewayError && err.code === "PUBLIC_URL_NOT_CONFIGURED",
+    );
+    assert.throws(
+      () =>
+        resolveConfiguredPublicOrigin("STOREFRONT_PUBLIC_URL", {
+          NODE_ENV: "production",
+          STOREFRONT_PUBLIC_URL: "http://localhost:5173",
+        } as NodeJS.ProcessEnv),
+      (err: unknown) => err instanceof PaymentGatewayError && err.code === "PUBLIC_URL_INVALID",
+    );
+    assert.equal(
+      resolveConfiguredPublicOrigin("STOREFRONT_PUBLIC_URL", {
+        NODE_ENV: "production",
+        PUBLIC_APP_URL: "https://pasteleria-mallorca.mx",
+        STOREFRONT_PUBLIC_URL: "https://pasteleria-mallorca.mx",
+      } as NodeJS.ProcessEnv),
+      "https://pasteleria-mallorca.mx",
+    );
+    assert.throws(
+      () =>
+        assertValidPayPalReturnUrls(
+          {
+            returnUrl: "http://localhost:5173/pedido/1/t?pago=ok",
+            cancelUrl: "https://pasteleria-mallorca.mx/pedido/1/t?pago=cancelado",
+          },
+          {
+            NODE_ENV: "production",
+            STOREFRONT_PUBLIC_URL: "https://pasteleria-mallorca.mx",
+          } as NodeJS.ProcessEnv,
+        ),
+      (err: unknown) => err instanceof PaymentGatewayError && err.code === "PUBLIC_URL_INVALID",
+    );
+    assert.equal(isSandboxPayPalUrl("https://www.sandbox.paypal.com/checkoutnow?token=123"), true);
+    assert.equal(isSandboxPayPalUrl("https://www.paypal.com/checkoutnow?token=123"), false);
+    assert.throws(
+      () =>
+        assertPayPalApproveUrl(
+          { provider: "PAYPAL", sandbox: false, publicKey: "id", secret: "sec", webhookSecret: "wh" },
+          "https://evil.example/checkoutnow",
+        ),
+      (err: unknown) => err instanceof PaymentGatewayError && err.code === "PAYMENT_PROVIDER_REJECTED",
+    );
   });
 });
 

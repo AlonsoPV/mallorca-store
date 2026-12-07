@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PaymentProviderSettingsCredentialSource } from './paymentProviderSettingsCredentialSource';
+import type { PaymentProviderSettingsEffectiveSource } from './paymentProviderSettingsEffectiveSource';
+import type { PaymentProviderSettingsEnvironment } from './paymentProviderSettingsEnvironment';
+import type { PaymentProviderSettingsOauthStatus } from './paymentProviderSettingsOauthStatus';
 
 export interface PaymentProviderSettings {
   provider: string;
@@ -16,4 +19,16 @@ export interface PaymentProviderSettings {
   accessTokenConfigured: boolean;
   webhookSecretConfigured: boolean;
   credentialSource?: PaymentProviderSettingsCredentialSource;
+  effectiveSource?: PaymentProviderSettingsEffectiveSource;
+  environment?: PaymentProviderSettingsEnvironment;
+  environmentExplicit?: boolean;
+  /** @nullable */
+  conflict?: string | null;
+  legacyDbSettingsIgnored?: boolean;
+  /** @nullable */
+  legacyDbSandbox?: boolean | null;
+  oauthStatus?: PaymentProviderSettingsOauthStatus;
+  productionLiveReady?: boolean;
+  /** @nullable */
+  productionBlockReason?: string | null;
 }

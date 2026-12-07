@@ -1184,6 +1184,33 @@ export const PaymentProviderSettingsCredentialSource = {
   mixed: 'mixed',
 } as const;
 
+export type PaymentProviderSettingsEffectiveSource = typeof PaymentProviderSettingsEffectiveSource[keyof typeof PaymentProviderSettingsEffectiveSource];
+
+
+export const PaymentProviderSettingsEffectiveSource = {
+  none: 'none',
+  replit_secrets: 'replit_secrets',
+  admin: 'admin',
+} as const;
+
+export type PaymentProviderSettingsEnvironment = typeof PaymentProviderSettingsEnvironment[keyof typeof PaymentProviderSettingsEnvironment];
+
+
+export const PaymentProviderSettingsEnvironment = {
+  sandbox: 'sandbox',
+  live: 'live',
+  conflict: 'conflict',
+} as const;
+
+export type PaymentProviderSettingsOauthStatus = typeof PaymentProviderSettingsOauthStatus[keyof typeof PaymentProviderSettingsOauthStatus];
+
+
+export const PaymentProviderSettingsOauthStatus = {
+  untested: 'untested',
+  verified: 'verified',
+  mismatch: 'mismatch',
+} as const;
+
 export interface PaymentProviderSettings {
   provider: string;
   sandbox: boolean;
@@ -1193,6 +1220,52 @@ export interface PaymentProviderSettings {
   accessTokenConfigured: boolean;
   webhookSecretConfigured: boolean;
   credentialSource?: PaymentProviderSettingsCredentialSource;
+  effectiveSource?: PaymentProviderSettingsEffectiveSource;
+  environment?: PaymentProviderSettingsEnvironment;
+  environmentExplicit?: boolean;
+  /** @nullable */
+  conflict?: string | null;
+  legacyDbSettingsIgnored?: boolean;
+  /** @nullable */
+  legacyDbSandbox?: boolean | null;
+  oauthStatus?: PaymentProviderSettingsOauthStatus;
+  productionLiveReady?: boolean;
+  /** @nullable */
+  productionBlockReason?: string | null;
+}
+
+export type PaymentProviderVerificationEnvironment = typeof PaymentProviderVerificationEnvironment[keyof typeof PaymentProviderVerificationEnvironment];
+
+
+export const PaymentProviderVerificationEnvironment = {
+  sandbox: 'sandbox',
+  live: 'live',
+  conflict: 'conflict',
+} as const;
+
+export type PaymentProviderVerificationOauthStatus = typeof PaymentProviderVerificationOauthStatus[keyof typeof PaymentProviderVerificationOauthStatus];
+
+
+export const PaymentProviderVerificationOauthStatus = {
+  untested: 'untested',
+  verified: 'verified',
+  mismatch: 'mismatch',
+  error: 'error',
+} as const;
+
+export interface PaymentProviderVerification {
+  ok: boolean;
+  provider: string;
+  environment: PaymentProviderVerificationEnvironment;
+  host: string;
+  oauthStatus: PaymentProviderVerificationOauthStatus;
+  webhookIdConfigured: boolean;
+  productionLiveReady: boolean;
+  /** @nullable */
+  productionBlockReason?: string | null;
+  /** @nullable */
+  errorCode?: string | null;
+  message: string;
 }
 
 export interface PaymentProviderSettingsInput {
@@ -1514,6 +1587,17 @@ export interface OrderInput {
   deliveryLongitude?: number | null;
 }
 
+/**
+ * @nullable
+ */
+export type OrderPaymentEnvironment = typeof OrderPaymentEnvironment[keyof typeof OrderPaymentEnvironment] | null;
+
+
+export const OrderPaymentEnvironment = {
+  sandbox: 'sandbox',
+  live: 'live',
+} as const;
+
 export type OrderFulfillmentMethod = typeof OrderFulfillmentMethod[keyof typeof OrderFulfillmentMethod];
 
 
@@ -1541,6 +1625,9 @@ export interface Order {
   paymentNote?: string | null;
   /** @nullable */
   paymentLinkUrl?: string | null;
+  /** @nullable */
+  paymentEnvironment?: OrderPaymentEnvironment;
+  paymentLinkIsSandbox?: boolean;
   amountPaid?: number;
   /** @nullable */
   paidAt?: string | null;

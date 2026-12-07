@@ -77,4 +77,50 @@ describe("serializeStorefrontOrderDetails", () => {
     assert.equal(payload.deliveryAddressSnapshot, undefined);
     assert.equal(payload.total, 250);
   });
+
+  it("derives paymentEnvironment and paymentLinkIsSandbox safely for historical Sandbox and Live orders", () => {
+    const base = {
+      id: "b7ef19ee-b07f-4d56-9b11-6fbecc4a98c8",
+      orderNumber: "M-SBX-1",
+      guestAccessToken: "tok",
+      status: "pending_payment",
+      paymentStatus: "processing",
+      paymentMethod: "PAYPAL",
+      fulfillmentMethod: "delivery" as const,
+      scheduledStart: new Date("2026-10-23T18:00:00.000Z"),
+      scheduledEnd: new Date("2026-10-23T18:30:00.000Z"),
+      customerEmail: "a@b.c",
+      customerName: "Ana",
+      customerPhone: "555",
+      deliveryAddress: "Calle 1",
+      subtotal: 250,
+      deliveryFee: 0,
+      total: 250,
+      branchId: 1,
+    };
+
+    const historicalSandbox = serializeAdminOrder(
+      { ...base, paymentLinkUrl: "https://www.sandbox.paypal.com/checkoutnow?token=SBX123" },
+      [],
+      "Lomas",
+      [],
+      { providerCheckoutId: "SBX123", providerPaymentId: null, environment: null },
+    );
+    assert.equal(historicalSandbox.paymentLinkIsSandbox, true);
+    assert.equal(historicalSandbox.paymentEnvironment, "sandbox");
+    assert.equal(
+      historicalSandbox.paymentLinkUrl,
+      "https://www.sandbox.paypal.com/checkoutnow?token=SBX123",
+    );
+
+    const liveOrder = serializeAdminOrder(
+      { ...base, paymentLinkUrl: "https://www.paypal.com/checkoutnow?token=LIVE123" },
+      [],
+      "Lomas",
+      [],
+      { providerCheckoutId: "LIVE123", providerPaymentId: null, environment: "live" },
+    );
+    assert.equal(liveOrder.paymentLinkIsSandbox, false);
+    assert.equal(liveOrder.paymentEnvironment, "live");
+  });
 });

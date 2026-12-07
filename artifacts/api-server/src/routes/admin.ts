@@ -73,6 +73,10 @@ import {
   UpdateAdminPaymentProviderParams,
   UpdateAdminPaymentProviderBody,
   UpdateAdminPaymentProviderResponse,
+  ClearAdminPaymentProviderParams,
+  ClearAdminPaymentProviderResponse,
+  VerifyAdminPaymentProviderParams,
+  VerifyAdminPaymentProviderResponse,
 } from "@workspace/api-zod";
 import {
   applyInventoryAlert,
@@ -86,18 +90,24 @@ import { loadAdminOrder } from "../lib/admin-order-serialize";
 import { logger } from "../lib/logger";
 import { canOverrideAvailability } from "../lib/order-permissions";
 import {
+  credentialsFromEnv,
   decideCancelPayment,
   decideCompleteUnpaid,
   decideRecordPayment,
   encryptSecret,
   MissingSecretsKeyError,
   gatewayCredentialsReady,
-  inspectGatewayCredentials,
-  loadGatewayCredentials,
+  getPayPalOAuthStatus,
+  inspectGatewayConfiguration,
+  isGatewayInspectionReady,
   loadPaymentMethodConfigs,
   maskSecret,
+  payPalApiBase,
+  PaymentGatewayError,
   paymentSandboxFromEnv,
+  resolveConfiguredPublicOrigin,
   setOnlineProviderConfigured,
+  verifyPayPalCredentials,
 } from "../lib/payments";
 import { fulfillmentSchedule, isValidSlotTime, mexicoDate } from "../lib/fulfillment-schedule";
 import { getMailboxCatalog, upsertMailbox } from "../lib/mailboxes";
@@ -1278,6 +1288,29 @@ router.patch("/admin/payment-methods/:code", async (req, res): Promise<void> => 
     customerDescription: b.data.customerDescription === undefined ? current.customerDescription : b.data.customerDescription,
     sortOrder: b.data.sortOrder ?? current.sortOrder,
   };
+  if (current.provider === "PAYPAL" && next.enabled) {
+    const inspection = await inspectGatewayConfiguration("PAYPAL");
+    if (!inspection || !isGatewayInspectionReady(inspection)) {
+      res.status(409).json({
+        error:
+          inspection?.productionBlockReason ??
+          inspection?.conflict ??
+          "PayPal no cumple los requisitos de configuración activa para habilitarse.",
+        code: inspection?.conflict ? "PAYMENT_CONFIG_CONFLICT" : "PAYPAL_NOT_READY",
+      });
+      return;
+    }
+    if (process.env.NODE_ENV === "production") {
+      const verified = await verifyPayPalCredentials(inspection.credentials);
+      if (!verified.ok) {
+        res.status(409).json({
+          error: verified.message,
+          code: verified.errorCode ?? "PAYPAL_OAUTH_VERIFY_FAILED",
+        });
+        return;
+      }
+    }
+  }
   const [row] = await db
     .insert(paymentMethodConfigsTable)
     .values({
@@ -1299,6 +1332,7 @@ router.patch("/admin/payment-methods/:code", async (req, res): Promise<void> => 
         sortOrder: next.sortOrder,
         allowPickup: next.allowPickup,
         allowDelivery: next.allowDelivery,
+        configurationStatus: next.configurationStatus,
         customerLabel: next.customerLabel,
         customerDescription: next.customerDescription,
         updatedAt: new Date(),
@@ -1322,9 +1356,9 @@ router.patch("/admin/payment-methods/:code", async (req, res): Promise<void> => 
 const ONLINE_PROVIDERS = new Set(["MERCADO_PAGO", "PAYPAL"]);
 
 async function paymentProviderPayload(provider: string) {
-  const inspected = await inspectGatewayCredentials(provider);
-  const credentials = inspected?.credentials;
-  const configured = gatewayCredentialsReady(credentials);
+  const inspection = await inspectGatewayConfiguration(provider);
+  const credentials = inspection?.credentials;
+  const configured = inspection ? isGatewayInspectionReady(inspection) : false;
   return {
     provider,
     sandbox: credentials?.sandbox ?? true,
@@ -1332,7 +1366,19 @@ async function paymentProviderPayload(provider: string) {
     publicKeyMasked: maskSecret(credentials?.publicKey ?? null),
     accessTokenConfigured: Boolean(credentials?.secret?.trim()),
     webhookSecretConfigured: Boolean(credentials?.webhookSecret?.trim()),
-    credentialSource: inspected?.source ?? "none",
+    credentialSource: inspection?.source ?? "none",
+    effectiveSource: inspection?.effectiveSource ?? "none",
+    environment: inspection?.environment ?? "sandbox",
+    environmentExplicit: inspection?.environmentExplicit ?? false,
+    conflict: inspection?.conflict ?? null,
+    legacyDbSettingsIgnored: inspection?.legacyDbSettingsIgnored ?? false,
+    legacyDbSandbox: inspection?.legacyDbSandbox ?? null,
+    oauthStatus:
+      provider === "PAYPAL" && credentials
+        ? getPayPalOAuthStatus(credentials)
+        : ("untested" as const),
+    productionLiveReady: inspection?.productionLiveReady ?? false,
+    productionBlockReason: inspection?.productionBlockReason ?? null,
   };
 }
 
@@ -1354,6 +1400,26 @@ router.put("/admin/payment-providers/:provider", async (req, res): Promise<void>
   if (!p.success || !b.success) { res.status(400).json({ error: "Invalid provider settings" }); return; }
   const provider = p.data.provider.toUpperCase();
   if (!ONLINE_PROVIDERS.has(provider)) { res.status(404).json({ error: "Unknown provider" }); return; }
+
+  if (provider === "PAYPAL") {
+    const envCreds = credentialsFromEnv("PAYPAL");
+    if (envCreds.publicKey || envCreds.secret || envCreds.webhookSecret) {
+      res.status(409).json({
+        error:
+          "Las credenciales de PayPal se administran desde Replit Secrets; no se permite sobrescribirlas desde Admin.",
+        code: "PAYMENT_SECRETS_MANAGED_BY_ENV",
+      });
+      return;
+    }
+    if (process.env.NODE_ENV === "production" && b.data.sandbox !== false) {
+      res.status(400).json({
+        error: "No se permite guardar configuración Sandbox de PayPal en producción.",
+        code: "PAYPAL_SANDBOX_BLOCKED_IN_PRODUCTION",
+      });
+      return;
+    }
+  }
+
   const [existing] = await db
     .select()
     .from(paymentProviderSettingsTable)
@@ -1375,7 +1441,9 @@ router.put("/admin/payment-providers/:provider", async (req, res): Promise<void>
     throw error;
   }
   const publicKey = b.data.publicKey === undefined ? existing?.publicKey ?? null : (b.data.publicKey || null);
-  const sandbox = paymentSandboxFromEnv() ? true : (b.data.sandbox ?? existing?.sandbox ?? true);
+  const sandbox = paymentSandboxFromEnv(process.env, provider as "PAYPAL" | "MERCADO_PAGO")
+    ? true
+    : (b.data.sandbox ?? existing?.sandbox ?? true);
   await db
     .insert(paymentProviderSettingsTable)
     .values({
@@ -1395,18 +1463,113 @@ router.put("/admin/payment-providers/:provider", async (req, res): Promise<void>
         updatedAt: new Date(),
       },
     });
-  const configured = gatewayCredentialsReady(await loadGatewayCredentials(provider))
-    || (provider === "PAYPAL"
-      ? Boolean(publicKey && accessTokenEncrypted)
-      : Boolean(accessTokenEncrypted));
+  const inspection = await inspectGatewayConfiguration(provider);
+  const configured = inspection ? isGatewayInspectionReady(inspection) : false;
   setOnlineProviderConfigured(provider, configured);
-  if (configured) {
+  await db
+    .update(paymentMethodConfigsTable)
+    .set({ configurationStatus: configured ? "configured" : "not_configured", updatedAt: new Date() })
+    .where(eq(paymentMethodConfigsTable.provider, provider));
+  res.json(UpdateAdminPaymentProviderResponse.parse(await paymentProviderPayload(provider)));
+});
+
+router.delete("/admin/payment-providers/:provider", async (req, res): Promise<void> => {
+  const user = await getRequestUser(req);
+  if (!user || !hasGlobalBranchAccess(user)) { res.status(403).json({ error: "Forbidden" }); return; }
+  const p = ClearAdminPaymentProviderParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid provider" }); return; }
+  const provider = p.data.provider.toUpperCase();
+  if (!ONLINE_PROVIDERS.has(provider)) { res.status(404).json({ error: "Unknown provider" }); return; }
+
+  await db.delete(paymentProviderSettingsTable).where(eq(paymentProviderSettingsTable.provider, provider));
+  const inspection = await inspectGatewayConfiguration(provider);
+  const configured = inspection ? isGatewayInspectionReady(inspection) : false;
+  setOnlineProviderConfigured(provider, configured);
+  await db
+    .update(paymentMethodConfigsTable)
+    .set({ configurationStatus: configured ? "configured" : "not_configured", updatedAt: new Date() })
+    .where(eq(paymentMethodConfigsTable.provider, provider));
+  res.json(ClearAdminPaymentProviderResponse.parse(await paymentProviderPayload(provider)));
+});
+
+router.post("/admin/payment-providers/:provider/verify", async (req, res): Promise<void> => {
+  const user = await getRequestUser(req);
+  if (!user || !hasGlobalBranchAccess(user)) { res.status(403).json({ error: "Forbidden" }); return; }
+  const p = VerifyAdminPaymentProviderParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid provider" }); return; }
+  const provider = p.data.provider.toUpperCase();
+  if (!ONLINE_PROVIDERS.has(provider)) { res.status(404).json({ error: "Unknown provider" }); return; }
+
+  const inspection = await inspectGatewayConfiguration(provider);
+  if (!inspection) { res.status(404).json({ error: "Unknown provider" }); return; }
+
+  if (provider === "PAYPAL") {
+    if (inspection.conflict) {
+      res.json(VerifyAdminPaymentProviderResponse.parse({
+        ok: false,
+        provider,
+        environment: "conflict",
+        host: payPalApiBase(inspection.credentials.sandbox),
+        oauthStatus: "error",
+        webhookIdConfigured: inspection.webhookConfigured,
+        productionLiveReady: inspection.productionLiveReady,
+        productionBlockReason: inspection.productionBlockReason,
+        errorCode: "PAYMENT_CONFIG_CONFLICT",
+        message: inspection.conflict,
+      }));
+      return;
+    }
+    if (!gatewayCredentialsReady(inspection.credentials)) {
+      res.json(VerifyAdminPaymentProviderResponse.parse({
+        ok: false,
+        provider,
+        environment: inspection.environment,
+        host: payPalApiBase(inspection.credentials.sandbox),
+        oauthStatus: "untested",
+        webhookIdConfigured: inspection.webhookConfigured,
+        productionLiveReady: inspection.productionLiveReady,
+        productionBlockReason: inspection.productionBlockReason,
+        errorCode: "PAYMENT_PROVIDER_NOT_CONFIGURED",
+        message: inspection.productionBlockReason ?? "Credenciales PayPal incompletas",
+      }));
+      return;
+    }
+    const verify = await verifyPayPalCredentials(inspection.credentials);
+    const readyAfter = isGatewayInspectionReady(inspection);
+    setOnlineProviderConfigured(provider, readyAfter);
     await db
       .update(paymentMethodConfigsTable)
-      .set({ configurationStatus: "configured", updatedAt: new Date() })
+      .set({ configurationStatus: readyAfter ? "configured" : "not_configured", updatedAt: new Date() })
       .where(eq(paymentMethodConfigsTable.provider, provider));
+
+    res.json(VerifyAdminPaymentProviderResponse.parse({
+      ok: verify.ok,
+      provider,
+      environment: verify.environment,
+      host: verify.host,
+      oauthStatus: verify.oauthStatus,
+      webhookIdConfigured: verify.webhookIdConfigured,
+      productionLiveReady: inspection.productionLiveReady && verify.ok,
+      productionBlockReason: inspection.productionBlockReason,
+      errorCode: verify.errorCode,
+      message: verify.message,
+    }));
+    return;
   }
-  res.json(UpdateAdminPaymentProviderResponse.parse(await paymentProviderPayload(provider)));
+
+  const mpOk = !inspection.conflict && gatewayCredentialsReady(inspection.credentials);
+  res.json(VerifyAdminPaymentProviderResponse.parse({
+    ok: mpOk,
+    provider,
+    environment: inspection.environment,
+    host: "https://api.mercadopago.com",
+    oauthStatus: "untested",
+    webhookIdConfigured: inspection.webhookConfigured,
+    productionLiveReady: inspection.productionLiveReady,
+    productionBlockReason: inspection.productionBlockReason,
+    errorCode: inspection.conflict ? "PAYMENT_CONFIG_CONFLICT" : mpOk ? null : "PAYMENT_PROVIDER_NOT_CONFIGURED",
+    message: inspection.conflict ?? (mpOk ? "Credenciales Mercado Pago cargadas" : "Mercado Pago sin configurar"),
+  }));
 });
 
 router.get("/admin/mailboxes", async (req, res): Promise<void> => {
@@ -1704,7 +1867,19 @@ router.post("/admin/orders/:id/payment-link", async (req, res): Promise<void> =>
   if (!order) { res.status(404).json({ error: "Order not found" }); return; }
   if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
 
-  const base = process.env.STOREFRONT_PUBLIC_URL?.replace(/\/$/, "") || "http://localhost:5173";
+  let base: string;
+  try {
+    base = resolveConfiguredPublicOrigin("STOREFRONT_PUBLIC_URL", process.env, {
+      protocol: req.protocol,
+      host: req.get("host"),
+    });
+  } catch (error) {
+    if (error instanceof PaymentGatewayError) {
+      res.status(error.status).json({ error: error.message, code: error.code });
+      return;
+    }
+    throw error;
+  }
   const url = `${base}/pedido/${order.id}/${order.guestAccessToken}?pay=1`;
   const [updated] = await db.update(ordersTable).set({
     paymentMethod: "PAYMENT_LINK",

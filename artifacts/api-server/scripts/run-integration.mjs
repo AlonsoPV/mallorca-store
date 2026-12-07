@@ -32,6 +32,10 @@ const entries = [
     entry: path.join(apiRoot, "src/routes/rate-limit-distributed.integration.test.ts"),
     outfile: path.join(outDir, "mallorca-rate-limit-distributed.test.cjs"),
   },
+  {
+    entry: path.join(apiRoot, "src/routes/paypal-isolation.integration.test.ts"),
+    outfile: path.join(outDir, "mallorca-paypal-isolation.test.cjs"),
+  },
 ];
 
 function freePort() {
@@ -97,14 +101,19 @@ function pushSchema(databaseUrl) {
 }
 
 async function applySqlMigrations(databaseUrl) {
-  const mig011 = path.join(repoRoot, "lib/db/migrations/011_cart_access_token.sql");
-  if (!existsSync(mig011)) return;
-  // drizzle-kit push syncs schema; re-apply 011 for idempotent ADD + backfill coverage.
+  const migrations = [
+    path.join(repoRoot, "lib/db/migrations/011_cart_access_token.sql"),
+    path.join(repoRoot, "lib/db/migrations/012_payment_environment_tracking.sql"),
+  ];
   const pg = requirePg("pg");
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
-    await client.query(readFileSync(mig011, "utf8"));
+    for (const file of migrations) {
+      if (existsSync(file)) {
+        await client.query(readFileSync(file, "utf8"));
+      }
+    }
   } finally {
     await client.end();
   }

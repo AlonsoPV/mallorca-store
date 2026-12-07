@@ -65,12 +65,13 @@ import { loadReservedByBranchProductIds, sellableUnits } from "../lib/reserved-s
 import {
   applyGatewayWebhook,
   gatewayCodeFromPath,
-  gatewayCredentialsReady,
-  loadGatewayCredentials,
+  loadExecutableGatewayCredentials,
   PaymentGatewayError,
   reconcileGatewayPayment,
   resolveAvailableMethods,
+  resolveConfiguredPublicOrigin,
   startGatewayCheckout,
+  type GatewayCredentials,
   type StorefrontPaymentMethod,
 } from "../lib/payments";
 
@@ -681,26 +682,11 @@ router.post(
   }
 });
 
-function publicBase(req: { protocol: string; get(name: string): string | undefined }, envName: string): string {
-  const configured = (
-    process.env[envName] ||
-    process.env.APP_BASE_URL ||
-    (envName === "STOREFRONT_PUBLIC_URL" ? process.env.PUBLIC_APP_URL : "")
-  )?.replace(/\/$/, "");
-  const host = req.get("host") ?? "";
-  const forwarded = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = forwarded || req.protocol || "https";
-  const fallback = `${protocol}://${host}`;
-  const raw = configured || fallback;
-  try {
-    const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
-    if (url.hostname.endsWith(".replit.app") || url.hostname.endsWith(".replit.dev")) {
-      url.protocol = "https:";
-    }
-    return url.origin;
-  } catch {
-    return raw.replace(/\/$/, "");
-  }
+function publicBase(req: { protocol: string; get(name: string): string | undefined }, envName: "STOREFRONT_PUBLIC_URL" | "PUBLIC_APP_URL"): string {
+  return resolveConfiguredPublicOrigin(envName, process.env, {
+    protocol: req.protocol,
+    host: req.get("host"),
+  });
 }
 
 router.post("/orders/:id/payment", async (req, res): Promise<void> => {
@@ -726,12 +712,8 @@ router.post("/orders/:id/payment", async (req, res): Promise<void> => {
     res.status(400).json({ error: "This order does not use an online payment provider", code: "PAYMENT_METHOD_NOT_ONLINE" });
     return;
   }
-  const credentials = await loadGatewayCredentials(provider);
-  if (!credentials || !gatewayCredentialsReady(credentials)) {
-    res.status(503).json(StartOrderPaymentResponse.parse({ error: "Payment provider is not configured", code: "PAYMENT_PROVIDER_NOT_CONFIGURED" }));
-    return;
-  }
   try {
+    const credentials = await loadExecutableGatewayCredentials(provider);
     const session = await startGatewayCheckout({
       orderId: order.id,
       storefrontBase: publicBase(req, "STOREFRONT_PUBLIC_URL"),
@@ -790,11 +772,7 @@ async function sendPaymentSync(req: Request, res: Response, guestToken?: string)
       res.status(400).json({ error: "This order does not use an online payment provider", code: "PAYMENT_METHOD_NOT_ONLINE" });
       return;
     }
-    const credentials = await loadGatewayCredentials(provider);
-    if (!credentials || !gatewayCredentialsReady(credentials)) {
-      res.status(503).json({ error: "Payment provider is not configured", code: "PAYMENT_PROVIDER_NOT_CONFIGURED" });
-      return;
-    }
+    const credentials = await loadExecutableGatewayCredentials(provider);
     const result = await reconcileGatewayPayment({
       orderId: order.id,
       credentials,
@@ -838,10 +816,15 @@ router.post(
   const raw = Array.isArray(req.params.provider) ? req.params.provider[0] : req.params.provider;
   const provider = gatewayCodeFromPath(raw ?? "");
   if (!provider) { res.status(404).json({ error: "Unknown provider" }); return; }
-  const credentials = await loadGatewayCredentials(provider);
-  if (!credentials || !gatewayCredentialsReady(credentials)) {
-    res.status(503).json({ error: "Payment provider is not configured", code: "PAYMENT_PROVIDER_NOT_CONFIGURED" });
-    return;
+  let credentials: GatewayCredentials;
+  try {
+    credentials = await loadExecutableGatewayCredentials(provider);
+  } catch (error) {
+    if (error instanceof PaymentGatewayError) {
+      res.status(error.status).json({ error: error.message, code: error.code });
+      return;
+    }
+    throw error;
   }
   const headers = Object.fromEntries(
     Object.entries(req.headers).map(([key, value]) => [key.toLowerCase(), headerValue(value)]),
@@ -902,6 +885,7 @@ async function sendOrder(req: any, res: any, guest = false, mode: "details" | "r
       .select({
         providerCheckoutId: orderPaymentsTable.providerCheckoutId,
         providerPaymentId: orderPaymentsTable.providerPaymentId,
+        environment: orderPaymentsTable.environment,
       })
       .from(orderPaymentsTable)
       .where(eq(orderPaymentsTable.orderId, order.id))

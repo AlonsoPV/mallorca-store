@@ -64,6 +64,7 @@ import {
   ORDER_STATUS_PIPELINE,
   type OrderStatus,
 } from "@/lib/order-status";
+import { orderHasSandboxPayment, sanitizeCustomerPaymentLink } from "@/lib/checkout-payment";
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -336,7 +337,7 @@ export default function AdminOrderDetail() {
                                 scheduledStart: order.scheduledStart,
                                 total: order.total,
                                 paymentStatus: order.paymentStatus,
-                                link: order.paymentLinkUrl,
+                                link: sanitizeCustomerPaymentLink(order),
                               }),
                             )}
                             target="_blank"
@@ -473,7 +474,7 @@ export default function AdminOrderDetail() {
                                   scheduledStart: order.scheduledStart,
                                   total: order.total,
                                   paymentStatus: order.paymentStatus,
-                                  link: order.paymentLinkUrl,
+                                  link: sanitizeCustomerPaymentLink(order),
                                 }),
                               )}
                               target="_blank"
@@ -689,15 +690,41 @@ export default function AdminOrderDetail() {
                   {order.providerPaymentId && order.providerPaymentId !== order.paymentReference ? (
                     <p className="mt-1 break-all text-xs text-muted-foreground">Transacción: {order.providerPaymentId}</p>
                   ) : null}
+                  {order.paymentEnvironment ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Ambiente pasarela:{" "}
+                      <span
+                        className={cn(
+                          "inline-block border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                          order.paymentEnvironment === "sandbox"
+                            ? "border-amber-600/40 bg-amber-50 text-amber-900"
+                            : "border-emerald-600/30 bg-emerald-50 text-emerald-900",
+                        )}
+                      >
+                        {order.paymentEnvironment === "sandbox" ? "Sandbox" : "Live"}
+                      </span>
+                    </p>
+                  ) : null}
                   {order.paymentLinkUrl ? (
-                    <a
-                      className="mt-2 inline-block text-xs text-primary underline"
-                      href={order.paymentLinkUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Abrir link de pago
-                    </a>
+                    orderHasSandboxPayment(order) ? (
+                      <div className="mt-2 border border-amber-600/40 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                        <p className="font-semibold">
+                          Link histórico de PayPal Sandbox (no válido para cobro productivo)
+                        </p>
+                        <p className="mt-1 text-amber-900/80">
+                          Este enlace pertenece al ambiente de pruebas y no se adjunta en WhatsApp.
+                        </p>
+                      </div>
+                    ) : (
+                      <a
+                        className="mt-2 inline-block text-xs text-primary underline"
+                        href={order.paymentLinkUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Abrir link de pago
+                      </a>
+                    )
                   ) : null}
                   {unpaid ? (
                     <Button className="mt-3 w-full rounded-none" onClick={openPayDialog}>

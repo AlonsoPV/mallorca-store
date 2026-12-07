@@ -70,6 +70,7 @@ runPnpm(
 );
 
 runPnpm("migration 011", ["--filter", "@workspace/api-server", "run", "test:migration-011"]);
+runPnpm("migration 012", ["--filter", "@workspace/api-server", "run", "test:migration-012"]);
 runPnpm("privilege verify", ["--filter", "@workspace/api-server", "run", "test:privilege-verify"]);
 
 runPnpm("build API", ["--filter", "@workspace/api-server", "run", "build"]);

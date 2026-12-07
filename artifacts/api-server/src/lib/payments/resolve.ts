@@ -12,15 +12,22 @@ import {
   resolveAvailableMethods as resolveAvailableMethodsPure,
 } from "./catalog.ts";
 import {
-  credentialsFromEnv,
-  describeCredentialSource,
-  overlayGatewayCredentials,
+  assertGatewayExecutionAllowed,
+  buildGatewayInspection,
+  isGatewayInspectionReady,
+  type GatewayConfigInspection,
   type PaymentCredentialSource,
 } from "./credentials-env.ts";
-import { gatewayCredentialsReady, isGatewayCode, type GatewayCredentials } from "./gateways/types.ts";
+import {
+  PaymentGatewayError,
+  isGatewayCode,
+  type GatewayCredentials,
+} from "./gateways/types.ts";
 import { getPaymentProvider, setOnlineProviderConfigured } from "./providers.ts";
 import { decryptSecret } from "./secrets.ts";
 import type { CheckoutPaymentMethod, FulfillmentMethod, PaymentMethodConfig } from "./types.ts";
+
+export { assertGatewayExecutionAllowed, isGatewayInspectionReady };
 
 function mapConfig(row: typeof paymentMethodConfigsTable.$inferSelect): PaymentMethodConfig {
   return {
@@ -39,11 +46,12 @@ function mapConfig(row: typeof paymentMethodConfigsTable.$inferSelect): PaymentM
 
 async function syncOnlineProviderConfiguration(configs: PaymentMethodConfig[]): Promise<void> {
   for (const provider of ["MERCADO_PAGO", "PAYPAL"] as const) {
-    const ready = gatewayCredentialsReady(await loadGatewayCredentials(provider));
+    const inspection = await inspectGatewayConfiguration(provider);
+    const ready = inspection ? isGatewayInspectionReady(inspection) : false;
     setOnlineProviderConfigured(provider, ready);
-    if (ready) {
-      for (const config of configs) {
-        if (config.provider === provider) config.configurationStatus = "configured";
+    for (const config of configs) {
+      if (config.provider === provider) {
+        config.configurationStatus = ready ? "configured" : "not_configured";
       }
     }
   }
@@ -73,31 +81,43 @@ async function loadBranchOverlay(branchId: number): Promise<Record<string, boole
   }
 }
 
-export async function inspectGatewayCredentials(provider: string): Promise<{
-  credentials: GatewayCredentials;
-  source: PaymentCredentialSource;
-} | null> {
+export async function inspectGatewayConfiguration(
+  provider: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<GatewayConfigInspection | null> {
   if (!isGatewayCode(provider)) return null;
-  const fromEnv = credentialsFromEnv(provider);
   let stored: GatewayCredentials | null = null;
   try {
     const [row] = await db
       .select()
       .from(paymentProviderSettingsTable)
       .where(eq(paymentProviderSettingsTable.provider, provider));
-    stored = {
-      provider,
-      sandbox: row?.sandbox ?? true,
-      publicKey: row?.publicKey ?? null,
-      secret: decryptSecret(row?.accessTokenEncrypted),
-      webhookSecret: decryptSecret(row?.webhookSecretEncrypted),
-    };
+    if (row) {
+      stored = {
+        provider,
+        sandbox: row.sandbox ?? true,
+        publicKey: row.publicKey ?? null,
+        secret: decryptSecret(row.accessTokenEncrypted),
+        webhookSecret: decryptSecret(row.webhookSecretEncrypted),
+      };
+    }
   } catch {
     stored = null;
   }
+  return buildGatewayInspection(provider, stored, env);
+}
+
+export async function inspectGatewayCredentials(provider: string): Promise<{
+  credentials: GatewayCredentials;
+  source: PaymentCredentialSource;
+  inspection: GatewayConfigInspection;
+} | null> {
+  const inspection = await inspectGatewayConfiguration(provider);
+  if (!inspection) return null;
   return {
-    credentials: overlayGatewayCredentials(stored, fromEnv),
-    source: describeCredentialSource(stored, fromEnv),
+    credentials: inspection.credentials,
+    source: inspection.source,
+    inspection,
   };
 }
 
@@ -106,8 +126,20 @@ export async function loadGatewayCredentials(provider: string): Promise<GatewayC
   return inspected?.credentials ?? null;
 }
 
+export async function loadExecutableGatewayCredentials(
+  provider: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<GatewayCredentials> {
+  const inspection = await inspectGatewayConfiguration(provider, env);
+  if (!inspection) {
+    throw new PaymentGatewayError("PAYMENT_PROVIDER_NOT_CONFIGURED", "Unknown payment provider", 404);
+  }
+  return assertGatewayExecutionAllowed(inspection, env);
+}
+
 export async function loadMercadoPagoConfigured(): Promise<boolean> {
-  return gatewayCredentialsReady(await loadGatewayCredentials("MERCADO_PAGO"));
+  const inspection = await inspectGatewayConfiguration("MERCADO_PAGO");
+  return inspection ? isGatewayInspectionReady(inspection) : false;
 }
 
 export async function resolveAvailableMethods(input: {
