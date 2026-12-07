@@ -2534,12 +2534,13 @@ components:
       properties:
         provider: { type: string }
         sandbox: { type: boolean }
+        sandboxLocked: { type: boolean }
         configured: { type: boolean }
         publicKeyMasked: { type: ["string", "null"] }
         accessTokenConfigured: { type: boolean }
         webhookSecretConfigured: { type: boolean }
         credentialSource: { type: string, enum: [none, replit_secrets, admin, mixed] }
-      required: [provider, sandbox, configured, accessTokenConfigured, webhookSecretConfigured]
+      required: [provider, sandbox, sandboxLocked, configured, accessTokenConfigured, webhookSecretConfigured]
     PaymentProviderSettingsInput:
       type: object
       properties:

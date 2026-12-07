@@ -1316,6 +1316,7 @@ async function paymentProviderPayload(provider: string) {
   return {
     provider,
     sandbox: credentials?.sandbox ?? true,
+    sandboxLocked: paymentSandboxFromEnv(),
     configured,
     publicKeyMasked: maskSecret(credentials?.publicKey ?? null),
     accessTokenConfigured: Boolean(credentials?.secret?.trim()),

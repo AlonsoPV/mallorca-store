@@ -2197,6 +2197,34 @@ export const StartOrderPaymentResponse = zod.object({
 }).describe('Error when the provider is not configured, or the checkout session when it is.')
 
 
+/**
+ * Reconciles an online payment with the provider after the buyer returns. Captures an approved PayPal order if needed. Does not treat ?pago=ok as proof of payment.
+ */
+export const SyncOrderPaymentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SyncOrderPaymentBody = zod.object({
+  "guestAccessToken": zod.string().optional()
+})
+
+export const SyncOrderPaymentResponse = zod.object({
+  "applied": zod.boolean().optional(),
+  "reason": zod.string().optional(),
+  "paymentStatus": zod.string().optional()
+})
+
+
+/**
+ * Provider notifications for PayPal and Mercado Pago. Authenticated by provider signatures, not a user session. The order is never marked paid from a browser return URL.
+ */
+export const ReceivePaymentWebhookParams = zod.object({
+  "provider": zod.enum(['paypal', 'mercado-pago'])
+})
+
+export const ReceivePaymentWebhookResponse = zod.unknown()
+
+
 export const GetOrderDetailsParams = zod.object({
   "id": zod.coerce.string()
 })
@@ -2864,11 +2892,12 @@ export const GetAdminPaymentProviderParams = zod.object({
 export const GetAdminPaymentProviderResponse = zod.object({
   "provider": zod.string(),
   "sandbox": zod.boolean(),
+  "sandboxLocked": zod.boolean(),
   "configured": zod.boolean(),
   "publicKeyMasked": zod.string().nullish(),
   "accessTokenConfigured": zod.boolean(),
   "webhookSecretConfigured": zod.boolean(),
-  "credentialSource": zod.enum(["none", "replit_secrets", "admin", "mixed"]).optional()
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional()
 })
 
 
@@ -2886,11 +2915,12 @@ export const UpdateAdminPaymentProviderBody = zod.object({
 export const UpdateAdminPaymentProviderResponse = zod.object({
   "provider": zod.string(),
   "sandbox": zod.boolean(),
+  "sandboxLocked": zod.boolean(),
   "configured": zod.boolean(),
   "publicKeyMasked": zod.string().nullish(),
   "accessTokenConfigured": zod.boolean(),
   "webhookSecretConfigured": zod.boolean(),
-  "credentialSource": zod.enum(["none", "replit_secrets", "admin", "mixed"]).optional()
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional()
 })
 
 

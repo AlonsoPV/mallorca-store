@@ -240,9 +240,10 @@ function ProviderCredentialsCard({
   const [publicKey, setPublicKey] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
-  const [sandbox, setSandbox] = useState(true);
+  const [sandbox, setSandbox] = useState<boolean | null>(null);
   const settings = provider.data;
-  const sandboxValue = settings?.sandbox ?? sandbox;
+  const sandboxValue = sandbox ?? settings?.sandbox ?? true;
+  const sandboxLocked = settings?.sandboxLocked ?? true;
   const configured = Boolean(settings?.configured);
   const fromReplit = settings?.credentialSource === "replit_secrets" || settings?.credentialSource === "mixed";
 
@@ -298,10 +299,21 @@ function ProviderCredentialsCard({
               Modo sandbox
             </Label>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Forzado mientras PAYMENT_ENVIRONMENT no sea live.
+              {code === "PAYPAL"
+                ? sandboxLocked
+                  ? "El servidor mantiene Sandbox hasta que PAYMENT_ENVIRONMENT sea live."
+                  : sandboxValue
+                    ? "Al apagarlo se intentará cobrar con las credenciales guardadas de PayPal Live."
+                    : "Live está activo; los pagos pueden generar cargos reales."
+                : "El modo de Mercado Pago se mantiene sin cambios en esta acción."}
             </p>
           </div>
-          <Switch id={`${code}-sandbox`} checked={sandboxValue} disabled onCheckedChange={setSandbox} />
+          <Switch
+            id={`${code}-sandbox`}
+            checked={sandboxValue}
+            disabled={code !== "PAYPAL" || sandboxLocked || !configured || updateProvider.isPending}
+            onCheckedChange={setSandbox}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-1">
@@ -347,19 +359,33 @@ function ProviderCredentialsCard({
           disabled={updateProvider.isPending}
           onClick={async () => {
             try {
-              await updateProvider.mutateAsync({
+              if (
+                code === "PAYPAL" &&
+                settings?.sandbox !== false &&
+                !sandboxValue &&
+                !window.confirm("PayPal Live puede procesar cobros reales. ¿Confirmas que las credenciales y el webhook son Live?")
+              ) {
+                return;
+              }
+              const updated = await updateProvider.mutateAsync({
                 provider: code,
                 data: {
                   sandbox: sandboxValue,
-                  publicKey: publicKey || null,
-                  accessToken: accessToken || null,
-                  webhookSecret: webhookSecret || null,
+                  ...(publicKey.trim() ? { publicKey: publicKey.trim() } : {}),
+                  ...(accessToken.trim() ? { accessToken: accessToken.trim() } : {}),
+                  ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
                 },
               });
               setAccessToken("");
               setWebhookSecret("");
-              provider.refetch();
-              toast({ title: "Configuración guardada" });
+              await provider.refetch();
+              setSandbox(null);
+              toast({
+                title: updated.sandbox ? "Configuración guardada" : "PayPal Live activado",
+                description: updated.sandbox
+                  ? undefined
+                  : "Verifica el webhook Live y haz una prueba controlada.",
+              });
             } catch {
               toast({ title: `No se pudo guardar ${title}`, variant: "destructive" });
             }
@@ -399,14 +425,13 @@ export default function AdminPaymentMethods() {
       <AdminPageShell>
         <AdminPageHeader
           title="Formas de pago"
-          description="Decide qué métodos ve el cliente en checkout. PayPal y Mercado Pago toman las llaves de Replit Secrets; este formulario solo sirve para sobreescribirlas."
+          description="Decide qué métodos ve el cliente en checkout y administra las credenciales de cada proveedor."
         />
 
         <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:px-5">
-          <p className="font-medium">Ambiente de pruebas</p>
+          <p className="font-medium">Antes de activar cobros Live</p>
           <p className="mt-1 leading-relaxed text-amber-950/80">
-            Sandbox está forzado mientras <span className="font-mono text-xs">PAYMENT_ENVIRONMENT</span> no sea{" "}
-            <span className="font-mono text-xs">live</span>. No se aceptan cobros reales.
+            Configura <span className="font-mono text-xs">PAYMENT_ENVIRONMENT=live</span>, reemplaza las credenciales guardadas por las de Live y registra el webhook Live. El servidor fuerza Sandbox mientras el entorno no sea Live.
           </p>
         </div>
 
@@ -447,7 +472,7 @@ export default function AdminPaymentMethods() {
           <div>
             <h2 className="font-serif text-lg tracking-tight text-foreground sm:text-xl">Credenciales de proveedores</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Primero Replit → Secrets. Pega llaves aquí solo si quieres sustituir las de Replit. Los secretos no se vuelven a mostrar.
+              Las credenciales guardadas aquí tienen prioridad sobre Replit Secrets. Al guardarlas, los secretos no se vuelven a mostrar.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
