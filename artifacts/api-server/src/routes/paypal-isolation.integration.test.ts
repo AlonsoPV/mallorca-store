@@ -232,7 +232,7 @@ test.after(async () => {
 test("env conflict and missing live env fail closed in production checkout & admin", async () => {
   clearPayPalTokenCache();
   process.env.NODE_ENV = "production";
-  process.env.PAYMENT_SECRETS_KEY = "0123456789abcdef0123456789abcdef";
+  process.env.PAYMENT_SECRETS_KEY = "unit-test-payment-secrets-key";
   process.env.PUBLIC_APP_URL = "https://pasteleria-mallorca.mx";
   process.env.STOREFRONT_PUBLIC_URL = "https://pasteleria-mallorca.mx";
 

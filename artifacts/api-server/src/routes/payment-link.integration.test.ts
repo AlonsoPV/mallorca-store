@@ -60,7 +60,7 @@ function liveEnv() {
   process.env.PAYPAL_CLIENT_ID = "live-client";
   process.env.PAYPAL_CLIENT_SECRET = "live-secret";
   process.env.PAYPAL_WEBHOOK_ID = "WH-LIVE";
-  process.env.PAYMENT_SECRETS_KEY = "0123456789abcdef0123456789abcdef";
+  process.env.PAYMENT_SECRETS_KEY = "unit-test-payment-secrets-key";
   process.env.PUBLIC_APP_URL = "https://pasteleria-mallorca.mx";
   process.env.STOREFRONT_PUBLIC_URL = "https://pasteleria-mallorca.mx";
 }
