@@ -35,7 +35,7 @@ En Replit → Tools → Secrets (nunca en el código ni en git):
 | `PAYPAL_CLIENT_ID` | Client ID |
 | `PAYPAL_CLIENT_SECRET` | Secret |
 | `PAYPAL_WEBHOOK_ID` | ID del webhook |
-| `PAYPAL_ENVIRONMENT` | `sandbox` o `live` (debe coincidir con `PAYMENT_ENVIRONMENT` si ambos están definidos) |
+| `PAYPAL_ENVIRONMENT` | `sandbox` o `live`. Por sí solo **nunca** activa Live: debe coincidir con `PAYMENT_ENVIRONMENT` |
 | `MERCADOPAGO_ACCESS_TOKEN` | Access token |
 | `MERCADOPAGO_PUBLIC_KEY` | Public key |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Firma HMAC |
@@ -44,6 +44,8 @@ En Replit → Tools → Secrets (nunca en el código ni en git):
 | `APP_BASE_URL` | Origen HTTPS público de la app (`https://pasteleria-mallorca.mx`) |
 | `PUBLIC_APP_URL` | URL de la API (`https://pasteleria-mallorca.mx`) |
 | `STOREFRONT_PUBLIC_URL` | URL de la tienda (`https://pasteleria-mallorca.mx`) |
+
+**Ambiente de pruebas (Sandbox forzado):** mientras `PAYMENT_ENVIRONMENT` no sea `live`, todos los proveedores operan en Sandbox y no se aceptan cobros reales, aunque `PAYPAL_ENVIRONMENT=live` o `MERCADOPAGO_ENVIRONMENT=live` estén definidos. Live requiere `PAYMENT_ENVIRONMENT=live` explícito.
 
 **Prioridad atómica:** si existen llaves del proveedor en Replit Secrets, ganan íntegramente sobre la base de datos (`payment_provider_settings`) y nunca se mezclan campos entre BD y entorno. Si `PAYPAL_ENVIRONMENT` y `PAYMENT_ENVIRONMENT` se contradicen, el servidor falla cerrado (`503 PAYMENT_CONFIG_CONFLICT`). En `NODE_ENV=production`, PayPal exige ambiente explícito `live` y `PAYPAL_WEBHOOK_ID`.
 

@@ -523,6 +523,9 @@ export default function CheckoutPage() {
   const payCopy = checkoutPayCopy(fulfillmentMethod, paymentMethod, paymentMethods.length);
   const ctaLabel = checkoutCtaLabel(fulfillmentMethod, paymentMethod, paymentMethods.length);
   const deliveryNeedsOnlinePay = fulfillmentMethod === "delivery" && paymentMethods.length === 0;
+  const pickupOn = Boolean(cart.branch.pickupAvailable);
+  const deliveryOn = Boolean(cart.branch.deliveryAvailable);
+  const bothFulfillmentOptions = pickupOn && deliveryOn;
 
   return (
     <StoreLayout>
@@ -569,6 +572,7 @@ export default function CheckoutPage() {
                 2. Entrega
               </h2>
               <p className="mb-3 text-sm text-muted-foreground">Sucursal: <span className="font-medium text-foreground">{cart.branch.name}</span></p>
+              {pickupOn || deliveryOn ? (
               <RadioGroup
                 value={fulfillmentMethod}
                 onValueChange={(val: OrderInputFulfillmentMethod) => {
@@ -577,39 +581,34 @@ export default function CheckoutPage() {
                   setFulfillmentContext(checkoutDate, "");
                   track("fulfillment_selected", { method: val });
                 }}
-                className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                className={`grid grid-cols-1 gap-3 ${bothFulfillmentOptions ? "sm:grid-cols-2" : ""}`}
               >
-                <div className={`border p-4 cursor-pointer ${fulfillmentMethod === "pickup" ? "border-primary bg-primary/5" : "border-border"} ${!cart.branch.pickupAvailable ? "opacity-50 pointer-events-none" : ""}`} onClick={() => {
-                  if (!cart.branch.pickupAvailable) return;
+                {pickupOn ? (
+                <div className={`border p-4 cursor-pointer ${fulfillmentMethod === "pickup" ? "border-primary bg-primary/5" : "border-border"}`} onClick={() => {
                   setFulfillmentMethod("pickup");
                   setSelectedSlot("");
                   setFulfillmentContext(checkoutDate, "");
                   track("fulfillment_selected", { method: "pickup" });
                 }}>
-                  <RadioGroupItem value="pickup" id="pickup" className="sr-only" disabled={!cart.branch.pickupAvailable} />
+                  <RadioGroupItem value="pickup" id="pickup" className="sr-only" />
                   <Label htmlFor="pickup" className="font-semibold cursor-pointer">Recoger en sucursal</Label>
-                  {cart.branch.pickupAvailable ? (
-                    <p className="text-sm text-muted-foreground mt-1">Sin costo extra. Pagas al recoger.</p>
-                  ) : (
-                    <p className="text-sm text-destructive mt-1">Esta sucursal no ofrece recolección.</p>
-                  )}
                 </div>
-                <div className={`border p-4 cursor-pointer ${fulfillmentMethod === "delivery" ? "border-primary bg-primary/5" : "border-border"} ${!cart.branch.deliveryAvailable ? "opacity-50 pointer-events-none" : ""}`} onClick={() => {
-                  if (!cart.branch.deliveryAvailable) return;
+                ) : null}
+                {deliveryOn ? (
+                <div className={`border p-4 cursor-pointer ${fulfillmentMethod === "delivery" ? "border-primary bg-primary/5" : "border-border"}`} onClick={() => {
                   setFulfillmentMethod("delivery");
                   setSelectedSlot("");
                   setFulfillmentContext(checkoutDate, "");
                   track("fulfillment_selected", { method: "delivery" });
                 }}>
-                  <RadioGroupItem value="delivery" id="delivery" className="sr-only" disabled={!cart.branch.deliveryAvailable} />
+                  <RadioGroupItem value="delivery" id="delivery" className="sr-only" />
                   <Label htmlFor="delivery" className="font-semibold cursor-pointer">Envío a domicilio</Label>
-                  {cart.branch.deliveryAvailable ? (
-                    <p className="text-sm text-muted-foreground mt-1">Pagas en línea. Cobertura por GPS.</p>
-                  ) : (
-                    <p className="text-sm text-destructive mt-1">Esta sucursal no ofrece domicilio.</p>
-                  )}
                 </div>
+                ) : null}
               </RadioGroup>
+              ) : (
+                <p className="text-sm text-destructive">Esta sucursal no tiene métodos de entrega activos.</p>
+              )}
 
               {fulfillmentMethod === "delivery" && (
                 <div className="mt-4 p-4 border border-border bg-secondary/10 space-y-4">

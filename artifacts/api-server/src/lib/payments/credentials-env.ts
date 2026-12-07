@@ -84,6 +84,18 @@ export function resolveProviderEnvironment(
     };
   }
   if (providerMode) {
+    // Issue "Ambiente de pruebas": Sandbox is forced unless PAYMENT_ENVIRONMENT=live.
+    // A provider-level live flag alone (PAYPAL_ENVIRONMENT / MERCADOPAGO_ENVIRONMENT) never enables live.
+    if (providerMode === "live" && globalMode !== "live") {
+      return {
+        effective: "sandbox",
+        sandbox: true,
+        explicit: true,
+        conflict: null,
+        providerValue: providerRaw,
+        globalValue: globalRaw,
+      };
+    }
     return {
       effective: providerMode,
       sandbox: providerMode === "sandbox",

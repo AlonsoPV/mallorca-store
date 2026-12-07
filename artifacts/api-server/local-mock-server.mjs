@@ -458,6 +458,8 @@ function cartView(cart) {
     const product = products.find((row) => row.id === item.productId);
     return Boolean(product) && (product.status ?? "active") === "active";
   });
+  const liveBranch = branches.find((row) => row.id === cart.branch?.id);
+  if (liveBranch) cart.branch = liveBranch;
   const subtotal = cart.items.reduce((sum, item) => sum + item.lineTotal, 0);
   const quantity = cart.items.reduce((sum, item) => sum + item.quantity, 0);
   return {
@@ -2048,15 +2050,14 @@ const server = http.createServer(async (req, res) => {
             return;
           }
           const prev = branches[idx];
-          const next = {
-            ...prev,
+          const next = Object.assign(prev, {
             ...body,
             id,
             ...(body.whatsapp !== undefined
               ? { whatsapp: normalizeMockWhatsapp(body.whatsapp) }
               : {}),
             active: (body.status ?? prev.status) === "active",
-          };
+          });
           const hasStructured =
             body.street !== undefined ||
             body.externalNumber !== undefined ||

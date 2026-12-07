@@ -393,7 +393,7 @@ describe("environment credential overlay", () => {
 
   it("gives atomic priority to Replit Secrets over stale DB Sandbox settings without field mixing", () => {
     process.env.PAYPAL_ENVIRONMENT = "live";
-    delete process.env.PAYMENT_ENVIRONMENT;
+    process.env.PAYMENT_ENVIRONMENT = "live";
     process.env.PAYPAL_CLIENT_ID = "live-client";
     process.env.PAYPAL_CLIENT_SECRET = "live-secret";
     process.env.PAYPAL_WEBHOOK_ID = "WH-LIVE";
@@ -420,6 +420,7 @@ describe("environment credential overlay", () => {
 
   it("does not mix DB webhook/publicKey with Replit Secrets when Secrets omits webhookId", () => {
     process.env.PAYPAL_ENVIRONMENT = "live";
+    process.env.PAYMENT_ENVIRONMENT = "live";
     process.env.PAYPAL_CLIENT_ID = "live-client";
     process.env.PAYPAL_CLIENT_SECRET = "live-secret";
     delete process.env.PAYPAL_WEBHOOK_ID;
@@ -441,11 +442,39 @@ describe("environment credential overlay", () => {
   });
 
   it("isolates MERCADOPAGO_ENVIRONMENT from PAYPAL_ENVIRONMENT", () => {
+    process.env.PAYMENT_ENVIRONMENT = "live";
+    process.env.PAYPAL_ENVIRONMENT = "live";
+    delete process.env.MERCADOPAGO_ENVIRONMENT;
+    assert.equal(resolveProviderEnvironment("PAYPAL").effective, "live");
+    assert.equal(resolveProviderEnvironment("MERCADO_PAGO").effective, "live");
+    // A Mercado Pago-only contradiction fails closed for MP and does not leak into PayPal
+    process.env.MERCADOPAGO_ENVIRONMENT = "sandbox";
+    assert.equal(resolveProviderEnvironment("MERCADO_PAGO").effective, "conflict");
+    assert.equal(resolveProviderEnvironment("PAYPAL").effective, "live");
+    restoreEnv();
+  });
+
+  it("forces Sandbox when only provider-level live flags are set (PAYMENT_ENVIRONMENT not live)", () => {
     delete process.env.PAYMENT_ENVIRONMENT;
     process.env.PAYPAL_ENVIRONMENT = "live";
-    process.env.MERCADOPAGO_ENVIRONMENT = "sandbox";
-    assert.equal(resolveProviderEnvironment("PAYPAL").effective, "live");
+    process.env.MERCADOPAGO_ENVIRONMENT = "live";
+    process.env.PAYPAL_CLIENT_ID = "live-client";
+    process.env.PAYPAL_CLIENT_SECRET = "live-secret";
+    process.env.PAYPAL_WEBHOOK_ID = "WH-LIVE";
+    assert.equal(paymentSandboxFromEnv(process.env, "PAYPAL"), true);
+    assert.equal(livePaymentsBlocked(process.env, "MERCADO_PAGO"), true);
+    assert.equal(resolveProviderEnvironment("PAYPAL").effective, "sandbox");
     assert.equal(resolveProviderEnvironment("MERCADO_PAGO").effective, "sandbox");
+
+    const inspection = buildGatewayInspection("PAYPAL", {
+      provider: "PAYPAL",
+      sandbox: false,
+      publicKey: "stored-live",
+      secret: "stored-live-secret",
+      webhookSecret: "wh",
+    }, { ...process.env, NODE_ENV: "production" });
+    assert.equal(inspection.credentials.sandbox, true);
+    assert.equal(inspection.productionLiveReady, false);
     restoreEnv();
   });
 
