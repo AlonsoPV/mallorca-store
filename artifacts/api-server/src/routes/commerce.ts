@@ -71,6 +71,9 @@ import {
   resolveAvailableMethods,
   resolveConfiguredPublicOrigin,
   startGatewayCheckout,
+  inspectPublicPaymentLink,
+  startPaymentLinkCheckout,
+  syncPaymentLink,
   type GatewayCredentials,
   type StorefrontPaymentMethod,
 } from "../lib/payments";
@@ -688,6 +691,49 @@ function publicBase(req: { protocol: string; get(name: string): string | undefin
     host: req.get("host"),
   });
 }
+
+function sendPayTokenError(res: Response, error: unknown): boolean {
+  if (error instanceof PaymentGatewayError) {
+    res.status(error.status).json({ error: error.message, code: error.code });
+    return true;
+  }
+  return false;
+}
+
+router.get("/pay/:token", rateLimit({ name: "payment-link-get", windowMs: 60_000, max: 30 }), async (req, res): Promise<void> => {
+  const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  try {
+    res.json(await inspectPublicPaymentLink(token ?? ""));
+  } catch (error) {
+    if (sendPayTokenError(res, error)) return;
+    throw error;
+  }
+});
+
+router.post("/pay/:token/checkout", rateLimit({ name: "payment-link-checkout", windowMs: 60_000, max: 12 }), async (req, res): Promise<void> => {
+  const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  try {
+    const session = await startPaymentLinkCheckout({
+      rawToken: token ?? "",
+      storefrontBase: publicBase(req, "STOREFRONT_PUBLIC_URL"),
+      apiBase: publicBase(req, "PUBLIC_APP_URL"),
+    });
+    res.json(session);
+  } catch (error) {
+    if (sendPayTokenError(res, error)) return;
+    throw error;
+  }
+});
+
+router.post("/pay/:token/sync", rateLimit({ name: "payment-link-sync", windowMs: 60_000, max: 20 }), async (req, res): Promise<void> => {
+  const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  try {
+    res.json(await syncPaymentLink({ rawToken: token ?? "" }));
+  } catch (error) {
+    if (sendPayTokenError(res, error)) return;
+    throw error;
+  }
+});
 
 router.post("/orders/:id/payment", async (req, res): Promise<void> => {
   const body = StartOrderPaymentBody.safeParse(req.body ?? {});

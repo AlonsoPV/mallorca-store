@@ -76,6 +76,15 @@ function storefrontReturnUrls(base: string, orderId: string, token: string) {
   };
 }
 
+function recoveryReturnUrls(base: string, paymentToken: string) {
+  const root = `${base.replace(/\/$/, "")}/pagar/${paymentToken}`;
+  return {
+    returnUrl: `${root}?pago=ok`,
+    pendingUrl: `${root}?pago=pendiente`,
+    cancelUrl: `${root}?pago=cancelado`,
+  };
+}
+
 function notificationUrl(apiBase: string, provider: GatewayCode): string | null {
   try {
     const url = new URL(apiBase);
@@ -106,15 +115,31 @@ type ExistingCheckout = {
   session: CheckoutSession | null;
 };
 
+export type CheckoutRecoveryOptions = {
+  forcePaypal?: boolean;
+  skipSandboxReuse?: boolean;
+  reuseOnly?: boolean;
+  returnToken?: string;
+};
+
 async function loadCheckoutLock(
   orderId: string,
   provider: GatewayCode,
+  recovery?: CheckoutRecoveryOptions,
 ): Promise<ExistingCheckout> {
   return db.transaction(async (tx) => {
     const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId)).for("update");
     if (!order) throw new PaymentGatewayError("ORDER_NOT_FOUND", "Order not found", 404);
-    const methodProvider = gatewayCodeForMethod(order.paymentMethod);
-    if (!methodProvider || methodProvider !== provider) {
+    if (!recovery?.forcePaypal) {
+      const methodProvider = gatewayCodeForMethod(order.paymentMethod);
+      if (!methodProvider || methodProvider !== provider) {
+        throw new PaymentGatewayError(
+          "PAYMENT_METHOD_NOT_ONLINE",
+          "This order does not use an online payment provider",
+          400,
+        );
+      }
+    } else if (provider !== "PAYPAL") {
       throw new PaymentGatewayError(
         "PAYMENT_METHOD_NOT_ONLINE",
         "This order does not use an online payment provider",
@@ -130,7 +155,13 @@ async function loadCheckoutLock(
       .where(eq(orderPaymentsTable.orderId, order.id))
       .orderBy(desc(orderPaymentsTable.id))
       .limit(1);
+    const paymentEnv = detectPaymentEnvironment({
+      environment: payment?.environment ?? null,
+      paymentLinkUrl: order.paymentLinkUrl,
+    });
+    const skipSandbox = Boolean(recovery?.skipSandboxReuse && paymentEnv === "sandbox");
     if (
+      !skipSandbox &&
       order.paymentStatus === "processing" &&
       order.paymentLinkUrl &&
       payment?.provider === provider &&
@@ -147,7 +178,7 @@ async function loadCheckoutLock(
         },
       };
     }
-    return { order, payment, session: null };
+    return { order, payment: skipSandbox ? undefined : payment, session: null };
   });
 }
 
@@ -156,6 +187,7 @@ export async function startGatewayCheckout(input: {
   storefrontBase: string;
   apiBase: string;
   credentials: GatewayCredentials;
+  recovery?: CheckoutRecoveryOptions;
 }): Promise<CheckoutSession> {
   if (!gatewayCredentialsReady(input.credentials)) {
     throw new PaymentGatewayError(
@@ -167,13 +199,19 @@ export async function startGatewayCheckout(input: {
   const credentials = enforceSandboxCredentials(input.credentials);
   const provider = credentials.provider;
   const activeEnvironment: PaymentEnvironmentMode = credentials.sandbox ? "sandbox" : "live";
-  const locked = await loadCheckoutLock(input.orderId, provider);
+  const locked = await loadCheckoutLock(input.orderId, provider, input.recovery);
 
-  assertMatchingOrderEnvironment({
-    order: locked.order,
-    payment: locked.payment,
-    activeEnvironment,
-  });
+  const sandboxLocked = detectPaymentEnvironment({
+    environment: locked.payment?.environment ?? null,
+    paymentLinkUrl: locked.order.paymentLinkUrl,
+  }) === "sandbox";
+  if (!(input.recovery?.skipSandboxReuse && sandboxLocked)) {
+    assertMatchingOrderEnvironment({
+      order: locked.order,
+      payment: locked.payment,
+      activeEnvironment,
+    });
+  }
 
   const existingCheckoutId = locked.payment?.providerCheckoutId?.trim();
   if (existingCheckoutId) {
@@ -217,7 +255,12 @@ export async function startGatewayCheckout(input: {
       );
     }
   }
-  const urls = storefrontReturnUrls(input.storefrontBase, locked.order.id, locked.order.guestAccessToken);
+  if (input.recovery?.reuseOnly) {
+    throw new PaymentGatewayError("PAYMENT_LINK_USED", "Este enlace ya se usó", 409);
+  }
+  const urls = input.recovery?.returnToken
+    ? recoveryReturnUrls(input.storefrontBase, input.recovery.returnToken)
+    : storefrontReturnUrls(input.storefrontBase, locked.order.id, locked.order.guestAccessToken);
   if (provider === "PAYPAL") {
     assertValidPayPalReturnUrls(urls);
   }
@@ -255,14 +298,21 @@ export async function startGatewayCheckout(input: {
       .where(eq(orderPaymentsTable.orderId, order.id))
       .orderBy(desc(orderPaymentsTable.id))
       .limit(1);
+    const sandboxPayment =
+      detectPaymentEnvironment({
+        environment: payment?.environment ?? null,
+        paymentLinkUrl: order.paymentLinkUrl,
+      }) === "sandbox";
+    const method = input.recovery?.forcePaypal ? "PAYPAL" : (order.paymentMethod ?? provider);
     await tx
       .update(ordersTable)
       .set({
         paymentStatus: "processing",
         paymentLinkUrl: session.redirectUrl,
+        ...(input.recovery?.forcePaypal ? { paymentMethod: "PAYPAL" } : {}),
       })
       .where(eq(ordersTable.id, order.id));
-    if (payment) {
+    if (payment && !sandboxPayment) {
       await tx
         .update(orderPaymentsTable)
         .set({
@@ -271,12 +321,13 @@ export async function startGatewayCheckout(input: {
           status: "processing",
           providerCheckoutId: session.providerReference,
           providerPaymentId: session.providerReference,
+          method,
         })
         .where(eq(orderPaymentsTable.id, payment.id));
     } else {
       await tx.insert(orderPaymentsTable).values({
         orderId: order.id,
-        method: order.paymentMethod ?? provider,
+        method,
         provider,
         environment: activeEnvironment,
         amount: order.total,
@@ -375,15 +426,16 @@ async function settleFetchedPayment(input: {
     }
     const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, input.orderId)).for("update");
     if (!order) return { applied: false, reason: "order_not_found" };
-    const methodProvider = gatewayCodeForMethod(order.paymentMethod);
-    if (methodProvider !== input.provider) return { applied: false, reason: "provider_mismatch" };
-
     const [existing] = await tx
       .select()
       .from(orderPaymentsTable)
       .where(eq(orderPaymentsTable.orderId, order.id))
       .orderBy(desc(orderPaymentsTable.id))
       .limit(1);
+    const methodProvider = gatewayCodeForMethod(order.paymentMethod);
+    if (methodProvider !== input.provider && existing?.provider !== input.provider) {
+      return { applied: false, reason: "provider_mismatch" };
+    }
 
     assertMatchingOrderEnvironment({
       order,
@@ -620,12 +672,13 @@ export async function reconcileGatewayPayment(input: {
   orderId: string;
   credentials: GatewayCredentials;
   checkoutId?: string | null;
+  forceProvider?: GatewayCode;
 }): Promise<{ applied: boolean; reason: string; paymentStatus: string }> {
   const credentials = enforceSandboxCredentials(input.credentials);
   const activeEnvironment: PaymentEnvironmentMode = credentials.sandbox ? "sandbox" : "live";
   const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, input.orderId));
   if (!order) throw new PaymentGatewayError("ORDER_NOT_FOUND", "Order not found", 404);
-  const provider = gatewayCodeForMethod(order.paymentMethod);
+  const provider = input.forceProvider ?? gatewayCodeForMethod(order.paymentMethod);
   if (!provider || provider !== credentials.provider) {
     throw new PaymentGatewayError(
       "PAYMENT_METHOD_NOT_ONLINE",

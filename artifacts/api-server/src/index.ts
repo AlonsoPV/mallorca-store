@@ -1,4 +1,5 @@
 import { startOrderEmailWorker } from "./lib/order-emails";
+import { startPaymentLinkInviteWorker } from "./lib/payments";
 import app from "./app";
 import { assertLocalDevAuthAllowed } from "./lib/local-dev-guard";
 import { logger } from "./lib/logger";
@@ -27,4 +28,5 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startOrderEmailWorker();
+  startPaymentLinkInviteWorker();
 });

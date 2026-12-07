@@ -45,6 +45,8 @@ export const ORDER_AUDIT_ACTION_LABELS: Record<string, string> = {
   PAYMENT_GATEWAY_STARTED: "Pago en línea iniciado",
   PAYMENT_WEBHOOK: "Webhook de pago",
   PAYMENT_LINK_CREATED: "Link de pago generado",
+  PAYMENT_LINK_EMAIL_SENT: "Enlace de pago enviado",
+  PAYMENT_LINK_EMAIL_FAILED: "No se pudo enviar el enlace de pago",
   CANCELLED: "Pedido cancelado",
   ORDER_CANCELLED: "Pedido cancelado",
   MANUAL_DISCOUNT: "Descuento manual",

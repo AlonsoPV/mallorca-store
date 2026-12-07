@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  customFetch,
   useClearAdminPaymentProvider,
   useGetAdminPaymentProvider,
   useListAdminPaymentMethods,
@@ -22,6 +23,7 @@ import {
   type PaymentProviderSettings,
   type PaymentProviderVerification,
 } from "@workspace/api-client-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AdminEmptyState,
   AdminError,
@@ -37,6 +39,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+type PaymentNotificationSettings = {
+  autoInviteEnabled: boolean;
+  autoInviteDelaySeconds: number;
+  updatedAt: string | null;
+};
 
 const PROVIDERS = [
   {
@@ -542,9 +550,24 @@ function ProviderCredentialsCard({
 
 export default function AdminPaymentMethods() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const methods = useListAdminPaymentMethods();
   const paypal = useGetAdminPaymentProvider("PAYPAL");
   const updateMethod = useUpdateAdminPaymentMethod();
+  const notificationSettings = useQuery({
+    queryKey: ["admin-payment-notification-settings"],
+    queryFn: () => customFetch<PaymentNotificationSettings>("/api/admin/payment-notification-settings"),
+  });
+  const updateNotificationSettings = useMutation({
+    mutationFn: (data: Partial<PaymentNotificationSettings>) =>
+      customFetch<PaymentNotificationSettings>("/api/admin/payment-notification-settings", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["admin-payment-notification-settings"], data);
+    },
+  });
 
   const patchMethod = async (
     code: string,
@@ -653,6 +676,58 @@ export default function AdminPaymentMethods() {
               />
             ))}
           </div>
+        </section>
+
+        <section className="space-y-4 border border-border bg-background px-4 py-5 sm:px-5">
+          <div>
+            <h2 className="font-serif text-lg tracking-tight text-foreground sm:text-xl">
+              Invitación automática de pago
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Envía el correo de recuperación PayPal Live solo a pedidos nuevos elegibles. Off por defecto;
+              no barre historial.
+            </p>
+          </div>
+          {notificationSettings.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando configuración…</p>
+          ) : notificationSettings.isError ? (
+            <p className="text-sm text-destructive">No se pudo cargar la configuración de auto-envío.</p>
+          ) : (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <Label htmlFor="auto-invite-enabled">Auto-enviar enlace al crear pedido PayPal</Label>
+                <p className="text-xs text-muted-foreground">
+                  Retraso {notificationSettings.data?.autoInviteDelaySeconds ?? 120}s · solo Live listo
+                </p>
+              </div>
+              <Switch
+                id="auto-invite-enabled"
+                checked={Boolean(notificationSettings.data?.autoInviteEnabled)}
+                disabled={updateNotificationSettings.isPending || !paypalSettings?.productionLiveReady}
+                onCheckedChange={async (checked) => {
+                  try {
+                    await updateNotificationSettings.mutateAsync({ autoInviteEnabled: checked });
+                    toast({
+                      title: checked
+                        ? "Auto-envío de enlace activado"
+                        : "Auto-envío de enlace desactivado",
+                    });
+                  } catch (error) {
+                    toast({
+                      title: "No se pudo actualizar el auto-envío",
+                      description: apiErrorMessage(error, "Inténtalo de nuevo."),
+                      variant: "destructive",
+                    });
+                  }
+                }}
+              />
+            </div>
+          )}
+          {!paypalSettings?.productionLiveReady ? (
+            <p className="text-xs text-amber-900">
+              El auto-envío permanece bloqueado hasta que PayPal Live esté listo.
+            </p>
+          ) : null}
         </section>
       </AdminPageShell>
     </AdminLayout>

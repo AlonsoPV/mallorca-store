@@ -22,7 +22,11 @@ import {
   usersTable,
   type User,
 } from "@workspace/db";
-import { clearPayPalTokenCache, encryptSecret } from "../lib/payments/index.ts";
+import {
+  clearPayPalTokenCache,
+  encryptSecret,
+  setPaymentLinkMailer,
+} from "../lib/payments/index.ts";
 import apiRouter from "./index.ts";
 
 const key = `ppiso-${Date.now()}-${process.pid}`;
@@ -568,13 +572,45 @@ test("Historical Sandbox orders cannot be reused or reconciled in Live and are l
   // Zero calls should have hit PayPal Live API for the historical Sandbox order
   assert.equal(capturedPayPalRequests.length, 0);
 
-  // payment-link fails closed when STOREFRONT_PUBLIC_URL is localhost in production, and succeeds for pasteleria-mallorca.mx
-  const okLink = await api(`/api/admin/orders/${historicalOrder.id}/payment-link`, {
+  const preview = await api(`/api/admin/orders/${historicalOrder.id}/payment-link`, {
+    headers: { "x-test-admin": "1" },
+  });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.allowSend, true);
+  assert.equal(preview.body.reuseSandboxLink, false);
+  assert.match(preview.body.preview.html, /\/pagar\//);
+  assert.doesNotMatch(preview.body.preview.html, /sandbox\.paypal\.com/);
+  assert.equal(capturedPayPalRequests.length, 0);
+
+  const legacyGenerate = await api(`/api/admin/orders/${historicalOrder.id}/payment-link`, {
     method: "POST",
     headers: { "x-test-admin": "1" },
   });
-  assert.equal(okLink.status, 200);
-  assert.match(okLink.body.url, /^https:\/\/pasteleria-mallorca\.mx\/pedido\//);
+  assert.equal(legacyGenerate.status, 409);
+  assert.equal(legacyGenerate.body.code, "PAYMENT_LINK_CONFIRM_REQUIRED");
+  const [unchanged] = await db.select().from(ordersTable).where(eq(ordersTable.id, historicalOrder.id));
+  assert.equal(unchanged.paymentMethod, "PAYPAL");
+  assert.equal(unchanged.paymentLinkUrl, "https://www.sandbox.paypal.com/checkoutnow?token=HIST-SBX-77");
+
+  const sent: Array<{ html?: string; to?: string | string[] }> = [];
+  setPaymentLinkMailer(async (payload) => {
+    sent.push(payload);
+    return "mock-id";
+  });
+  const sentLink = await api(`/api/admin/orders/${historicalOrder.id}/payment-link/send`, {
+    method: "POST",
+    headers: { "x-test-admin": "1" },
+    body: JSON.stringify({}),
+  });
+  setPaymentLinkMailer(null);
+  assert.equal(sentLink.status, 200);
+  assert.equal(sent.length, 1);
+  assert.match(String(sent[0]?.html), /https:\/\/pasteleria-mallorca\.mx\/pagar\/[a-f0-9]{48}/);
+  assert.doesNotMatch(String(sent[0]?.html), /sandbox\.paypal\.com/);
+  const [afterSend] = await db.select().from(ordersTable).where(eq(ordersTable.id, historicalOrder.id));
+  assert.equal(afterSend.paymentMethod, "PAYPAL");
+  assert.equal(afterSend.paymentLinkUrl, "https://www.sandbox.paypal.com/checkoutnow?token=HIST-SBX-77");
+  assert.equal(capturedPayPalRequests.length, 0);
 
   process.env.STOREFRONT_PUBLIC_URL = "http://localhost:5173";
   const blockedLocalhostLink = await api(`/api/admin/orders/${historicalOrder.id}/payment-link`, {

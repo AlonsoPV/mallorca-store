@@ -2742,6 +2742,50 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const paymentLinkMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/payment-link(?:\/(send))?$/);
+  if (paymentLinkMatch) {
+    if (!requireLocalAuth(req, res)) return;
+    const order = orders.find((o) => o.id === paymentLinkMatch[1]);
+    if (!order) {
+      send(res, 404, { error: "Order not found" });
+      return;
+    }
+    const preview = {
+      allowSend: false,
+      code: "live_not_ready",
+      message: "PayPal Live no está listo. No se puede enviar el enlace.",
+      reuseSandboxLink: false,
+      productionLiveReady: false,
+      productionBlockReason: "PAYPAL_NOT_LIVE: effective PayPal mode is sandbox",
+      provider: "PAYPAL",
+      environment: "sandbox",
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      total: order.total,
+      currency: "MXN",
+      customerEmail: order.customerEmail,
+      branchName: order.branchName || null,
+      preview: {
+        subject: `Completa el pago de tu pedido #${order.orderNumber} en Mallorca`,
+        html: `<div style="font-family:Arial,sans-serif;color:#362521"><h1 style="color:#713645">MALLORCA</h1><p>Completar mi pago</p></div>`,
+        text: "Completar mi pago",
+      },
+      history: [],
+    };
+    if (req.method === "GET" && !paymentLinkMatch[2]) {
+      send(res, 200, preview);
+      return;
+    }
+    send(res, 503, { error: preview.message, code: "LIVE_NOT_READY" });
+    return;
+  }
+
+  const payTokenMatch = path.match(/^\/api\/pay\/([^/]+)(?:\/(checkout|sync))?$/);
+  if (payTokenMatch) {
+    send(res, 404, { error: "El enlace no es válido.", code: "PAYMENT_LINK_NOT_FOUND" });
+    return;
+  }
+
   const orderMatch = path.match(/^\/api\/admin\/orders\/([^/]+)$/);
   if (orderMatch) {
     if (!requireLocalAuth(req, res)) return;

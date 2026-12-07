@@ -58,7 +58,6 @@ import {
   RecordAdminOrderPaymentBody,
   RecordAdminOrderPaymentResponse,
   CreateAdminOrderPaymentLinkParams,
-  CreateAdminOrderPaymentLinkResponse,
   DuplicateAdminOrderParams,
   DuplicateAdminOrderResponse,
   ListAdminCouponsResponse,
@@ -108,6 +107,11 @@ import {
   resolveConfiguredPublicOrigin,
   setOnlineProviderConfigured,
   verifyPayPalCredentials,
+  previewPaymentLink,
+  copyPaymentLink,
+  sendPaymentLinkEmail,
+  getPaymentNotificationSettings,
+  updatePaymentNotificationSettings,
 } from "../lib/payments";
 import { fulfillmentSchedule, isValidSlotTime, mexicoDate } from "../lib/fulfillment-schedule";
 import { getMailboxCatalog, upsertMailbox } from "../lib/mailboxes";
@@ -1860,39 +1864,119 @@ router.post("/admin/orders/:id/payment", async (req, res): Promise<void> => {
   sendAdminOrderJson(res, RecordAdminOrderPaymentResponse, await loadAdminOrder(updated.id));
 });
 
+async function paymentLinkStorefrontBase(req: express.Request): Promise<string> {
+  return resolveConfiguredPublicOrigin("STOREFRONT_PUBLIC_URL", process.env, {
+    protocol: req.protocol,
+    host: req.get("host"),
+  });
+}
+
+function sendPaymentLinkError(res: express.Response, error: unknown): boolean {
+  if (error instanceof PaymentGatewayError) {
+    res.status(error.status).json({ error: error.message, code: error.code });
+    return true;
+  }
+  return false;
+}
+
+router.get("/admin/orders/:id/payment-link", async (req, res): Promise<void> => {
+  const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  try {
+    const preview = await previewPaymentLink({
+      orderId: order.id,
+      storefrontBase: await paymentLinkStorefrontBase(req),
+    });
+    res.json(preview);
+  } catch (error) {
+    if (sendPaymentLinkError(res, error)) return;
+    throw error;
+  }
+});
+
+router.post("/admin/orders/:id/payment-link/copy", async (req, res): Promise<void> => {
+  const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  try {
+    const user = await getRequestUser(req);
+    const result = await copyPaymentLink({
+      orderId: order.id,
+      storefrontBase: await paymentLinkStorefrontBase(req),
+      actorUserId: user?.id ?? null,
+    });
+    res.json(result);
+  } catch (error) {
+    if (sendPaymentLinkError(res, error)) return;
+    throw error;
+  }
+});
+
+router.post("/admin/orders/:id/payment-link/send", async (req, res): Promise<void> => {
+  const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  const recipient = typeof req.body?.recipient === "string" ? req.body.recipient : undefined;
+  try {
+    const user = await getRequestUser(req);
+    const result = await sendPaymentLinkEmail({
+      orderId: order.id,
+      storefrontBase: await paymentLinkStorefrontBase(req),
+      actorUserId: user?.id ?? null,
+      recipient,
+    });
+    res.json(result);
+  } catch (error) {
+    if (sendPaymentLinkError(res, error)) return;
+    throw error;
+  }
+});
+
+router.get("/admin/payment-notification-settings", async (req, res): Promise<void> => {
+  const user = await getRequestUser(req);
+  if (!user || !hasGlobalBranchAccess(user)) { res.status(403).json({ error: "Forbidden" }); return; }
+  res.json(await getPaymentNotificationSettings());
+});
+
+router.patch("/admin/payment-notification-settings", async (req, res): Promise<void> => {
+  const user = await getRequestUser(req);
+  if (!user || !hasGlobalBranchAccess(user)) { res.status(403).json({ error: "Forbidden" }); return; }
+  const autoInviteEnabled =
+    typeof req.body?.autoInviteEnabled === "boolean" ? req.body.autoInviteEnabled : undefined;
+  const autoInviteDelaySeconds =
+    typeof req.body?.autoInviteDelaySeconds === "number" ? req.body.autoInviteDelaySeconds : undefined;
+  res.json(
+    await updatePaymentNotificationSettings({
+      autoInviteEnabled,
+      autoInviteDelaySeconds,
+      actorUserId: user.id,
+    }),
+  );
+});
+
 router.post("/admin/orders/:id/payment-link", async (req, res): Promise<void> => {
   const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
   if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
   const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
   if (!order) { res.status(404).json({ error: "Order not found" }); return; }
   if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
-
-  let base: string;
   try {
-    base = resolveConfiguredPublicOrigin("STOREFRONT_PUBLIC_URL", process.env, {
-      protocol: req.protocol,
-      host: req.get("host"),
-    });
+    await paymentLinkStorefrontBase(req);
   } catch (error) {
-    if (error instanceof PaymentGatewayError) {
-      res.status(error.status).json({ error: error.message, code: error.code });
-      return;
-    }
+    if (sendPaymentLinkError(res, error)) return;
     throw error;
   }
-  const url = `${base}/pedido/${order.id}/${order.guestAccessToken}?pay=1`;
-  const [updated] = await db.update(ordersTable).set({
-    paymentMethod: "PAYMENT_LINK",
-    paymentLinkUrl: url,
-  }).where(eq(ordersTable.id, order.id)).returning();
-  const user = await getRequestUser(req);
-  await writeOrderAudit({
-    orderId: order.id,
-    actorUserId: user?.id,
-    action: "PAYMENT_LINK_CREATED",
-    payload: { url },
+  res.status(409).json({
+    error: "Confirma el envío del correo desde el detalle del pedido.",
+    code: "PAYMENT_LINK_CONFIRM_REQUIRED",
   });
-  res.json(CreateAdminOrderPaymentLinkResponse.parse({ url: updated.paymentLinkUrl!, orderId: order.id }));
 });
 
 router.post("/admin/orders/:id/duplicate", async (req, res): Promise<void> => {

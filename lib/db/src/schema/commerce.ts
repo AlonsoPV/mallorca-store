@@ -141,6 +141,9 @@ export const orderAuditActionEnum = pgEnum("order_audit_action", [
   "PAYMENT_GATEWAY_STARTED",
   "PAYMENT_WEBHOOK",
   "PAYMENT_LINK_CREATED",
+  "PAYMENT_LINK_EMAIL_SENT",
+  "PAYMENT_LINK_EMAIL_FAILED",
+  "PAYMENT_LINK_COPIED",
   "CANCELLED",
   "LINES_CHANGED",
   "SCHEDULE_CHANGED",
@@ -631,6 +634,88 @@ export const paymentProviderSettingsTable = pgTable("payment_provider_settings",
     .$onUpdate(() => new Date()),
 });
 
+export const paymentLinkTokensTable = pgTable(
+  "payment_link_tokens",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => ordersTable.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    tokenCiphertext: text("token_ciphertext"),
+    amount: numeric("amount", { mode: "number" }).notNull(),
+    currency: text("currency").notNull().default("MXN"),
+    provider: text("provider").notNull().default("PAYPAL"),
+    createdByUserId: text("created_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    recipientEmail: text("recipient_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("payment_link_tokens_hash_idx").on(table.tokenHash),
+    index("payment_link_tokens_order_idx").on(table.orderId),
+  ],
+);
+
+export const paymentLinkNotificationsTable = pgTable(
+  "payment_link_notifications",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => ordersTable.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    recipient: text("recipient"),
+    status: text("status").notNull(),
+    providerMessageId: text("provider_message_id"),
+    actorUserId: text("actor_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    templateId: text("template_id").notNull().default("payment_link_invite"),
+    templateVersion: text("template_version").notNull().default("1"),
+    tokenId: integer("token_id").references(() => paymentLinkTokensTable.id, {
+      onDelete: "set null",
+    }),
+    errorCode: text("error_code"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("payment_link_notifications_order_idx").on(table.orderId)],
+);
+
+export const paymentNotificationSettingsTable = pgTable("payment_notification_settings", {
+  id: integer("id").primaryKey().default(1),
+  autoInviteEnabled: boolean("auto_invite_enabled").notNull().default(false),
+  autoInviteDelaySeconds: integer("auto_invite_delay_seconds").notNull().default(120),
+  updatedByUserId: text("updated_by_user_id").references(() => usersTable.id, {
+    onDelete: "set null",
+  }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const paymentLinkInviteJobsTable = pgTable(
+  "payment_link_invite_jobs",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => ordersTable.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("pending"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("payment_link_invite_jobs_order_unique").on(table.orderId)],
+);
+
 export const paymentEventsTable = pgTable(
   "payment_events",
   {
@@ -678,3 +763,7 @@ export type PaymentMethodConfig = typeof paymentMethodConfigsTable.$inferSelect;
 export type BranchPaymentMethod = typeof branchPaymentMethodsTable.$inferSelect;
 export type PaymentProviderSettings = typeof paymentProviderSettingsTable.$inferSelect;
 export type PaymentEvent = typeof paymentEventsTable.$inferSelect;
+export type PaymentLinkToken = typeof paymentLinkTokensTable.$inferSelect;
+export type PaymentLinkNotification = typeof paymentLinkNotificationsTable.$inferSelect;
+export type PaymentNotificationSettings = typeof paymentNotificationSettingsTable.$inferSelect;
+export type PaymentLinkInviteJob = typeof paymentLinkInviteJobsTable.$inferSelect;

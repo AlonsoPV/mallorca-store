@@ -36,6 +36,10 @@ const entries = [
     entry: path.join(apiRoot, "src/routes/paypal-isolation.integration.test.ts"),
     outfile: path.join(outDir, "mallorca-paypal-isolation.test.cjs"),
   },
+  {
+    entry: path.join(apiRoot, "src/routes/payment-link.integration.test.ts"),
+    outfile: path.join(outDir, "mallorca-payment-link.test.cjs"),
+  },
 ];
 
 function freePort() {
@@ -104,6 +108,8 @@ async function applySqlMigrations(databaseUrl) {
   const migrations = [
     path.join(repoRoot, "lib/db/migrations/011_cart_access_token.sql"),
     path.join(repoRoot, "lib/db/migrations/012_payment_environment_tracking.sql"),
+    path.join(repoRoot, "lib/db/migrations/013_payment_link_tokens.sql"),
+    path.join(repoRoot, "lib/db/migrations/014_payment_link_notifications.sql"),
   ];
   const pg = requirePg("pg");
   const client = new pg.Client({ connectionString: databaseUrl });
