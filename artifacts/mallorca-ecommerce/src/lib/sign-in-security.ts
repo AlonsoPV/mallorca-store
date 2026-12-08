@@ -152,7 +152,7 @@ export async function submitClerkPassword(
     if (["needs_first_factor", "needs_second_factor", "needs_client_trust", "needs_new_password", "needs_protect_check"].includes(result.status ?? "")) {
       return { kind: "verification", message: "Completa la verificación adicional para entrar." };
     }
-    return { kind: "error", message: "No se completó el acceso. Prueba con tu correo o con Google." };
+    return { kind: "error", message: "No se completó el acceso. Revisa tu correo y contraseña." };
   } catch (error) {
     return { kind: "error", message: clerkSignInErrorMessage(error) };
   }

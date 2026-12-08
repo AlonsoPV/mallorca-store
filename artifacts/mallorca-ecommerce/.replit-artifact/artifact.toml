@@ -16,6 +16,10 @@ run = "pnpm --filter @workspace/mallorca-ecommerce run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/mallorca-ecommerce", "run", "build" ]
+# Replit static artifacts do not emit HTTP document headers from public/_headers.
+# Prefer Node serve-prod when the platform allows a custom serve command; until then
+# configure the same CSP/frame-ancestors headers in the Replit/CDN panel and keep
+# `pnpm --filter @workspace/mallorca-ecommerce smoke:headers` in the release gate.
 serve = "static"
 publicDir = "artifacts/mallorca-ecommerce/dist/public"
 

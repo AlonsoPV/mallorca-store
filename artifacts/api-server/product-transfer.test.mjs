@@ -1,14 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { parseProductImportCsv } from "./src/lib/inventory.ts";
-const require = createRequire(
-  new URL("../mallorca-ecommerce/package.json", import.meta.url),
-);
-const XLSX = require("xlsx");
+import {
+  csvToMatrix,
+  matrixToCsv,
+  matrixToXlsxBytes,
+  parseXlsxFirstSheet,
+} from "../mallorca-ecommerce/src/lib/admin-xlsx.ts";
 
-test("HTTP export → Excel → preview → import → export preserves SKU and branch stock", async () => {
+function mutateCsv(csv, mutator) {
+  const lines = csv.trimEnd().split(/\r?\n/);
+  const header = lines[0].split(",");
+  const rows = lines.slice(1).map((line) => line.split(","));
+  mutator(header, rows);
+  return [header.join(","), ...rows.map((row) => row.join(","))].join("\n");
+}
+
+test("HTTP export → CSV edit → preview → import → export preserves SKU and branch stock", async () => {
   const child = spawn(process.execPath, ["local-mock-server.mjs"], {
     cwd: import.meta.dirname,
     env: { ...process.env, PORT: "0" },
@@ -22,7 +31,10 @@ test("HTTP export → Excel → preview → import → export preserves SKU and 
       );
       child.stdout.on("data", (chunk) => {
         const match = chunk.toString().match(/listening on http:\/\/127\.0\.0\.1:(\d+)/);
-        if (match) { clearTimeout(timeout); resolve(Number(match[1])); }
+        if (match) {
+          clearTimeout(timeout);
+          resolve(Number(match[1]));
+        }
       });
       child.once("exit", (code) => {
         clearTimeout(timeout);
@@ -50,22 +62,17 @@ test("HTTP export → Excel → preview → import → export preserves SKU and 
     assert.deepEqual(parsed.errors, []);
     assert.equal(parsed.rows.length, 6);
     assert.equal(new Set(parsed.rows.map((r) => r.sku)).size, 3);
-    const book = XLSX.read(exported.content, { type: "string", raw: true });
-    const sheet = book.Sheets[book.SheetNames[0]];
-    const table = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-    const stockColumn = table[0].indexOf("inventory");
-    const alertColumn = table[0].indexOf("autoAlertEnabled");
-    const priceColumn = table[0].indexOf("price");
-    table[1][stockColumn] = 17;
-    table[1][alertColumn] = false;
-    table[1][priceColumn] = 725;
-    table[2][priceColumn] = 725;
-    book.Sheets[book.SheetNames[0]] = XLSX.utils.aoa_to_sheet(table);
-    const buffer = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
-    const reopened = XLSX.read(buffer, { type: "buffer", raw: true });
-    const csv = XLSX.utils.sheet_to_csv(
-      reopened.Sheets[reopened.SheetNames[0]],
-    );
+
+    const csv = mutateCsv(exported.content, (header, rows) => {
+      const stockColumn = header.indexOf("inventory");
+      const alertColumn = header.indexOf("autoAlertEnabled");
+      const priceColumn = header.indexOf("price");
+      rows[0][stockColumn] = "17";
+      rows[0][alertColumn] = "false";
+      rows[0][priceColumn] = "725";
+      rows[1][priceColumn] = "725";
+    });
+
     const preview = await post("import/preview", { csv, updateExisting: true });
     assert.deepEqual(preview.errors, []);
     assert.equal(preview.rows.length, 6);
@@ -86,6 +93,15 @@ test("HTTP export → Excel → preview → import → export preserves SKU and 
       (await post("export", { ids: [1] })).content,
     );
     assert.equal(filtered.rows.length, 2);
+
+    const xlsxBytes = matrixToXlsxBytes(csvToMatrix(exported.content));
+    const fromXlsx = matrixToCsv(await parseXlsxFirstSheet(xlsxBytes));
+    const previewXlsx = await post("import/preview", {
+      csv: fromXlsx,
+      updateExisting: true,
+    });
+    assert.deepEqual(previewXlsx.errors, []);
+    assert.equal(previewXlsx.rows.length, 6);
   } finally {
     child.kill();
     await new Promise((resolve) =>

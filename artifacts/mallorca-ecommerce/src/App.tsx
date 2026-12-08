@@ -32,6 +32,7 @@ const ResetPasswordPage = lazy(() => import('@/pages/forgot-password').then((m) 
 const Cart = lazy(() => import('@/pages/cart'));
 const Checkout = lazy(() => import('@/pages/checkout'));
 const OrderDetails = lazy(() => import('@/pages/order-details'));
+const PagarPage = lazy(() => import('@/pages/pagar'));
 const Account = lazy(() => import('@/pages/account'));
 const PrivacyPage = lazy(() => import('@/pages/legal').then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import('@/pages/legal').then((m) => ({ default: m.TermsPage })));
@@ -160,12 +161,19 @@ function AppRoutes() {
       <Route path="/sucursales">{() => <Page><Branches /></Page>}</Route>
       <Route path="/sucursales/:slug">{() => <Page><BranchDetail /></Page>}</Route>
       <Route path="/panettone">{() => <Page><PanettonePage /></Page>}</Route>
+      <Route path="/panettone-colaboracion">
+        <Redirect to="/panettone" />
+      </Route>
+      <Route path="/panettone-colaboracion/">
+        <Redirect to="/panettone" />
+      </Route>
       <Route path="/terminos-y-condiciones">{() => <Page><TermsPage /></Page>}</Route>
       <Route path="/aviso-de-privacidad">{() => <Page><PrivacyPage /></Page>}</Route>
 
       <Route path="/carrito">{() => <Page><Cart /></Page>}</Route>
       <Route path="/checkout">{() => <Page><Checkout /></Page>}</Route>
       <Route path="/pedido/:id/:token">{() => <Page><OrderDetails /></Page>}</Route>
+      <Route path="/pagar/:token">{() => <Page><PagarPage /></Page>}</Route>
       <Route path="/cuenta" component={AccountRedirect} />
 
       <Route path="/sign-in/*?">{() => <Page><SignInPage /></Page>}</Route>

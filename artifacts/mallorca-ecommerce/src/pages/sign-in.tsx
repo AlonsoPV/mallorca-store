@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AuthenticateWithRedirectCallback, SignIn } from "@clerk/react";
+import { SignIn } from "@clerk/react";
 import { useSignIn } from "@clerk/react/legacy";
 import { Link, useLocation } from "wouter";
 import { PasswordSignInForm } from "@/components/password-sign-in-form";
@@ -51,11 +51,6 @@ function localDevCredentials() {
   };
 }
 
-function isSsoCallbackPath(path: string) {
-  const clean = path.split("?")[0]?.replace(/\/+$/, "") || "";
-  return clean.endsWith("/sign-in/sso-callback") || clean === "/sso-callback";
-}
-
 function ClerkPasswordGate({
   onSuccess,
   redirectPath,
@@ -64,8 +59,6 @@ function ClerkPasswordGate({
   redirectPath: string;
 }) {
   const { isLoaded, signIn, setActive } = useSignIn();
-  const [googleError, setGoogleError] = useState<string | null>(null);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [requiresVerification, setRequiresVerification] = useState(false);
 
   if (!isLoaded || !signIn || !setActive) {
@@ -85,27 +78,9 @@ function ClerkPasswordGate({
     );
   }
 
-  async function signInWithGoogle() {
-    setGoogleError(null);
-    setGoogleLoading(true);
-    try {
-      await clerkSignIn.authenticateWithRedirect({
-        strategy: "oauth_google",
-        redirectUrl: `${basePath}/sign-in/sso-callback`,
-        redirectUrlComplete: redirectPath,
-      });
-    } catch (error) {
-      setGoogleLoading(false);
-      setGoogleError(clerkSignInErrorMessage(error));
-    }
-  }
-
   return (
     <PasswordSignInForm
-      subtitle="Usuario o correo y contraseña, o continúa con Google."
-      googleError={googleError}
-      googleLoading={googleLoading}
-      onGoogleSignIn={signInWithGoogle}
+      subtitle="Usuario o correo y contraseña."
       onAuthenticate={async (identifier, password) => {
         try {
           let email = identifier;
@@ -152,7 +127,7 @@ function LocalPasswordGate({
   const allowed = localDevCredentials();
   return (
     <PasswordSignInForm
-      subtitle="En local usa usuario y contraseña. Google requiere Clerk en el servidor."
+      subtitle="En local usa usuario y contraseña."
       onAuthenticate={async (identifier, password) => {
         try {
           const response = await fetch("/api/auth/local-login", {
@@ -182,26 +157,16 @@ export default function SignInPage() {
   const redirectPath = getRedirectPath();
   const { isSignedIn } = useAppAuth();
   const signInLocalDev = useAppSignInLocalDev();
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (isSignedIn && !isSsoCallbackPath(location)) {
+    if (isSignedIn) {
       setLocation(toAppPath(redirectPath));
     }
-  }, [isSignedIn, redirectPath, setLocation, location]);
+  }, [isSignedIn, redirectPath, setLocation]);
 
   function goToRedirect() {
     setLocation(toAppPath(redirectPath));
-  }
-
-  if (clerkConfigured && isSsoCallbackPath(location)) {
-    return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-4">
-        <p className="text-sm text-muted-foreground">Completando acceso con Google…</p>
-        <AuthenticateWithRedirectCallback />
-        <div id="clerk-captcha" />
-      </div>
-    );
   }
 
   return (

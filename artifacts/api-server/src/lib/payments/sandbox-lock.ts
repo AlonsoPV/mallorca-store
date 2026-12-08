@@ -1,12 +1,18 @@
 import { paymentSandboxFromEnv } from "./credentials-env.ts";
-import { PaymentGatewayError, type GatewayCredentials, type GatewayHttp } from "./gateways/types.ts";
+import { PaymentGatewayError, type GatewayCode, type GatewayCredentials, type GatewayHttp } from "./gateways/types.ts";
 
-export function livePaymentsBlocked(): boolean {
-  return paymentSandboxFromEnv();
+export function livePaymentsBlocked(
+  env: NodeJS.ProcessEnv = process.env,
+  provider?: GatewayCode,
+): boolean {
+  return paymentSandboxFromEnv(env, provider);
 }
 
-export function enforceSandboxCredentials(credentials: GatewayCredentials): GatewayCredentials {
-  const sandbox = livePaymentsBlocked() ? true : credentials.sandbox;
+export function enforceSandboxCredentials(
+  credentials: GatewayCredentials,
+  env: NodeJS.ProcessEnv = process.env,
+): GatewayCredentials {
+  const sandbox = livePaymentsBlocked(env, credentials.provider) ? true : credentials.sandbox;
   const next = { ...credentials, sandbox };
   if (!next.sandbox) return next;
   const secret = next.secret?.trim() ?? "";
@@ -21,16 +27,57 @@ export function enforceSandboxCredentials(credentials: GatewayCredentials): Gate
   return next;
 }
 
-function hostname(url: string): string {
+function parsePaymentUrl(url: string): URL {
   try {
-    return new URL(url).hostname.toLowerCase();
+    return new URL(url);
   } catch {
     throw new PaymentGatewayError("PAYMENT_PROVIDER_REJECTED", "Invalid payment URL", 502);
   }
 }
 
-function isLivePayPalHost(host: string): boolean {
-  return host === "api-m.paypal.com" || host === "api.paypal.com" || host === "www.paypal.com";
+function hostname(url: string): string {
+  return parsePaymentUrl(url).hostname.toLowerCase();
+}
+
+export function isSandboxPayPalHost(host: string): boolean {
+  const normalized = host.toLowerCase();
+  return (
+    normalized === "api-m.sandbox.paypal.com" ||
+    normalized === "api.sandbox.paypal.com" ||
+    normalized === "www.sandbox.paypal.com" ||
+    normalized === "sandbox.paypal.com" ||
+    normalized.endsWith(".sandbox.paypal.com")
+  );
+}
+
+export function isLivePayPalHost(host: string): boolean {
+  const normalized = host.toLowerCase();
+  if (isSandboxPayPalHost(normalized)) return false;
+  return (
+    normalized === "api-m.paypal.com" ||
+    normalized === "api.paypal.com" ||
+    normalized === "www.paypal.com" ||
+    normalized === "paypal.com" ||
+    normalized.endsWith(".paypal.com")
+  );
+}
+
+export function isSandboxPayPalUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return isSandboxPayPalHost(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function isLivePayPalUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return isLivePayPalHost(new URL(url).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function isLiveMercadoPagoCheckoutHost(host: string): boolean {
@@ -54,15 +101,70 @@ export function assertSandboxSafeUrl(url: string, sandbox: boolean): void {
   }
 }
 
-export function assertSandboxSafeRedirect(credentials: GatewayCredentials, url: string): string {
-  assertSandboxSafeUrl(url, credentials.sandbox || livePaymentsBlocked());
+export function assertPayPalApproveUrl(credentials: GatewayCredentials, url: string): string {
+  const parsed = parsePaymentUrl(url);
+  if (parsed.protocol !== "https:") {
+    throw new PaymentGatewayError("PAYMENT_PROVIDER_REJECTED", "PayPal checkout URL must use HTTPS", 502);
+  }
+  const host = parsed.hostname.toLowerCase();
+  const forceSandbox = credentials.sandbox || livePaymentsBlocked(process.env, "PAYPAL");
+  if (forceSandbox) {
+    if (isLivePayPalHost(host)) {
+      throw new PaymentGatewayError(
+        "PAYMENT_LIVE_BLOCKED",
+        "Live PayPal checkout URLs are blocked while Sandbox is active",
+        403,
+      );
+    }
+    if (!isSandboxPayPalHost(host)) {
+      throw new PaymentGatewayError(
+        "PAYMENT_PROVIDER_REJECTED",
+        "PayPal Sandbox returned an unrecognized checkout host",
+        502,
+      );
+    }
+  } else {
+    if (isSandboxPayPalHost(host)) {
+      throw new PaymentGatewayError(
+        "PAYMENT_SANDBOX_BLOCKED",
+        "Sandbox PayPal hosts are blocked while Live is active",
+        403,
+      );
+    }
+    if (host !== "www.paypal.com" && host !== "paypal.com") {
+      throw new PaymentGatewayError(
+        "PAYMENT_PROVIDER_REJECTED",
+        "PayPal Live returned an unrecognized checkout host",
+        502,
+      );
+    }
+  }
   return url;
 }
 
-export function sandboxGuardedHttp(http: GatewayHttp): GatewayHttp {
+export function assertSandboxSafeRedirect(credentials: GatewayCredentials, url: string): string {
+  const forceSandbox = credentials.sandbox || livePaymentsBlocked(process.env, credentials.provider);
+  assertSandboxSafeUrl(url, forceSandbox);
+  if (credentials.provider === "PAYPAL") {
+    return assertPayPalApproveUrl({ ...credentials, sandbox: forceSandbox }, url);
+  }
+  return url;
+}
+
+export function sandboxGuardedHttp(http: GatewayHttp, provider?: GatewayCode): GatewayHttp {
   return async (request) => {
-    if (livePaymentsBlocked()) {
+    const forceSandbox = livePaymentsBlocked(process.env, provider);
+    if (forceSandbox) {
       assertSandboxSafeUrl(request.url, true);
+    } else {
+      const host = hostname(request.url);
+      if (isSandboxPayPalHost(host)) {
+        throw new PaymentGatewayError(
+          "PAYMENT_SANDBOX_BLOCKED",
+          "Sandbox PayPal hosts are blocked while Live is active",
+          403,
+        );
+      }
     }
     return http(request);
   };

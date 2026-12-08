@@ -9,6 +9,7 @@ import type { DeliveryAddressSnapshot } from './deliveryAddressSnapshot';
 import type { OrderAuditEvent } from './orderAuditEvent';
 import type { OrderFulfillmentMethod } from './orderFulfillmentMethod';
 import type { OrderLineItem } from './orderLineItem';
+import type { OrderPaymentEnvironment } from './orderPaymentEnvironment';
 import type { OrderSource } from './orderSource';
 
 export interface Order {
@@ -30,6 +31,9 @@ export interface Order {
   paymentNote?: string | null;
   /** @nullable */
   paymentLinkUrl?: string | null;
+  /** @nullable */
+  paymentEnvironment?: OrderPaymentEnvironment;
+  paymentLinkIsSandbox?: boolean;
   amountPaid?: number;
   /** @nullable */
   paidAt?: Date | null;

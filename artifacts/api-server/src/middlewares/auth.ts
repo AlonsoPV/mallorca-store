@@ -4,6 +4,9 @@ import { db, usersTable, branchUserAssignmentsTable, type User } from "@workspac
 import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { isLocalDevAuthFlagOn } from "../lib/local-dev-guard";
+import { shouldPromoteInitialAdmin } from "../lib/initial-admin";
+
+export { shouldPromoteInitialAdmin };
 
 declare global {
   namespace Express {
@@ -56,17 +59,6 @@ export function shouldRefreshClerkProfile(userId: string, now = Date.now()): boo
     if (oldestUserId !== undefined) clerkProfileRefreshAttempts.delete(oldestUserId);
   }
   return true;
-}
-
-export function shouldPromoteInitialAdmin(
-  user: Pick<User, "email" | "role">,
-  initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase(),
-): boolean {
-  return Boolean(
-    initialAdminEmail &&
-      user.role !== "admin" &&
-      user.email.toLowerCase() === initialAdminEmail.trim().toLowerCase(),
-  );
 }
 
 function isLocalDevAuthEnabled(): boolean {
@@ -167,7 +159,14 @@ export async function provisionUser(req: Request): Promise<User | undefined> {
   const localDevUser = await provisionLocalDevUser(req);
   if (localDevUser) return localDevUser;
 
-  const auth = getAuth(req);
+  let auth: ReturnType<typeof getAuth>;
+  try {
+    auth = getAuth(req);
+  } catch (error) {
+    // Missing clerkMiddleware (tests/misconfig) must not become a 500 privilege oracle.
+    logger.warn({ error }, "Clerk auth unavailable for request; treating as anonymous");
+    return undefined;
+  }
   const claims = (auth.sessionClaims ?? {}) as unknown as Record<string, unknown>;
   const userId = auth.userId ?? claimString(claims.userId);
   if (!userId) return undefined;

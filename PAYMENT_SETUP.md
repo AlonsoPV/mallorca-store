@@ -35,48 +35,51 @@ En Replit → Tools → Secrets (nunca en el código ni en git):
 | `PAYPAL_CLIENT_ID` | Client ID |
 | `PAYPAL_CLIENT_SECRET` | Secret |
 | `PAYPAL_WEBHOOK_ID` | ID del webhook |
-| `PAYPAL_ENVIRONMENT` | `sandbox` o `live` |
+| `PAYPAL_ENVIRONMENT` | `sandbox` o `live`. Por sí solo **nunca** activa Live: debe coincidir con `PAYMENT_ENVIRONMENT` |
 | `MERCADOPAGO_ACCESS_TOKEN` | Access token |
 | `MERCADOPAGO_PUBLIC_KEY` | Public key |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Firma HMAC |
+| `MERCADOPAGO_ENVIRONMENT` | Override opcional para Mercado Pago (`sandbox` o `live`) |
 | `PAYMENT_ENVIRONMENT` | `sandbox` (default) o `live` |
-| `APP_BASE_URL` | Origen HTTPS público de la app |
-| `PUBLIC_APP_URL` | URL de la API (webhooks); puede ser la misma que `APP_BASE_URL` |
-| `STOREFRONT_PUBLIC_URL` | URL de la tienda (retorno del comprador) |
+| `APP_BASE_URL` | Origen HTTPS público de la app (`https://pasteleria-mallorca.mx`) |
+| `PUBLIC_APP_URL` | URL de la API (`https://pasteleria-mallorca.mx`) |
+| `STOREFRONT_PUBLIC_URL` | URL de la tienda (`https://pasteleria-mallorca.mx`) |
 
-También se pueden pegar en **Admin → Formas de pago**. Si el admin está vacío, el servidor usa los Secrets. Si el admin ya tiene llaves, esas ganan. `PAYMENT_ENVIRONMENT` distinto de `live` mantiene sandbox cuando las llaves vienen de env.
+**Ambiente de pruebas (Sandbox forzado):** mientras `PAYMENT_ENVIRONMENT` no sea `live`, todos los proveedores operan en Sandbox y no se aceptan cobros reales, aunque `PAYPAL_ENVIRONMENT=live` o `MERCADOPAGO_ENVIRONMENT=live` estén definidos. Live requiere `PAYMENT_ENVIRONMENT=live` explícito.
+
+**Prioridad atómica:** si existen llaves del proveedor en Replit Secrets, ganan íntegramente sobre la base de datos (`payment_provider_settings`) y nunca se mezclan campos entre BD y entorno. Si `PAYPAL_ENVIRONMENT` y `PAYMENT_ENVIRONMENT` se contradicen, el servidor falla cerrado (`503 PAYMENT_CONFIG_CONFLICT`). En `NODE_ENV=production`, PayPal exige ambiente explícito `live` y `PAYPAL_WEBHOOK_ID`.
 
 Plantilla vacía: `artifacts/api-server/.env.example`.
 
 ## URLs a registrar
 
-Sustituye `<host>` por el dominio HTTPS de Replit / producción.
+Dominio productivo canónico: `https://pasteleria-mallorca.mx`.
 
 **PayPal** (Apps & Credentials → la app → Webhooks):
 
-- URL: `https://<host>/api/webhooks/payments/paypal`
+- URL: `https://pasteleria-mallorca.mx/api/webhooks/payments/paypal`
 - Eventos: `CHECKOUT.ORDER.APPROVED`, `CHECKOUT.ORDER.COMPLETED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.PENDING`, `PAYMENT.CAPTURE.REFUNDED`
 - Copia el Webhook ID al secret `PAYPAL_WEBHOOK_ID`
 
 **Mercado Pago** (Tus integraciones → Webhooks):
 
-- URL: `https://<host>/api/webhooks/payments/mercado-pago`
+- URL: `https://pasteleria-mallorca.mx/api/webhooks/payments/mercado-pago`
 - Tema: `payment`
 - Copia el secreto de firma a `MERCADOPAGO_WEBHOOK_SECRET`
 
 Retorno del comprador (lo arma el backend, no hay que pegarlo en el panel salvo que lo pidan):
 
-- Éxito: `https://<tienda>/pedido/<id>/<token>?pago=ok`
+- Éxito: `https://pasteleria-mallorca.mx/pedido/<id>/<token>?pago=ok`
 - Pendiente: `…?pago=pendiente`
 - Cancelado: `…?pago=cancelado`
 
 Esa pantalla **no trata `?pago=ok` como cobro**. Al volver, el backend consulta PayPal, captura si la orden está `APPROVED` y recién entonces marca el pedido pagado. El webhook sigue siendo la conciliación asíncrona (si el comprador cierra el navegador).
 
-## Base de datos (idempotencia de pagos)
+## Base de datos (idempotencia y trazabilidad de ambiente)
 
-La confirmación al volver de PayPal y los webhooks registran cada evento en la tabla `payment_events`. Si esa tabla no existe en Postgres, el insert falla y el resto de la transacción termina en **25P02** (transacción abortada); el cobro en PayPal puede haber ocurrido igual — no reintentes el pago hasta corregir la base.
+La confirmación al volver de PayPal y los webhooks registran cada evento en `payment_events` y persisten el ambiente (`sandbox` / `live`) en `order_payments.environment`. Si `payment_events` no existe en Postgres, el insert falla y el resto de la transacción termina en **25P02**.
 
-**Producción (Replit):** ejecuta el SQL de `lib/db/migrations/010_payment_events.sql` en la consola SQL de la base administrada (o con `psql` y `DATABASE_URL`). Publicar la app no sustituye este paso si el esquema no se ha aplicado antes.
+**Producción (Replit):** ejecuta el SQL de `lib/db/migrations/010_payment_events.sql` y `lib/db/migrations/012_payment_environment_tracking.sql` en la consola SQL de la base administrada (o con `psql` y `DATABASE_URL`). Publicar la app no sustituye este paso si el esquema no se ha aplicado antes.
 
 **Desarrollo:** `pnpm --filter @workspace/db run push` (el filtro `db` también resuelve a `@workspace/db`) o el mismo archivo SQL.
 

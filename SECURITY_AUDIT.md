@@ -1,5 +1,9 @@
 # SECURITY_AUDIT.md
 
+> **Fuente de verdad actual (2026-12-03):** paquete [`docs/security/`](docs/security/)  
+> (`SECURITY_AUDIT.md`, `SECURITY_PATCHES.md`, `SECURITY_TEST_REPORT.md`, `SECURITY_DEPLOYMENT_CHECKLIST.md`, `SECURITY_PERMISSIONS_MATRIX.md`).  
+> Este archivo conserva la baseline 2026-11-02 (S1–S11).
+
 Auditoría según `seguridad.md`. Alcance: código del monorepo. **No se inspeccionó ni modificó la base de producción.**
 
 Fecha: 2026-11-02  

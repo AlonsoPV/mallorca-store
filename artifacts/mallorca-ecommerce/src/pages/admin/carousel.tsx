@@ -180,7 +180,7 @@ export default function AdminCarousel() {
         <AdminPageHeader
           title="Carrusel Home"
           description="Administra las fotos de la galería principal (“Sabores Mallorca”) que aparece en la página de inicio."
-          action={
+          actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild className="gap-1.5">
                 <a href="/" target="_blank" rel="noopener noreferrer">

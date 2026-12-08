@@ -1,19 +1,29 @@
 import { useState } from "react";
 import {
+  AlertTriangle,
   Banknote,
+  CheckCircle2,
   CreditCard,
   KeyRound,
+  ShieldCheck,
   Store,
+  Trash2,
   Truck,
   type LucideIcon,
 } from "lucide-react";
 import {
+  customFetch,
+  useClearAdminPaymentProvider,
   useGetAdminPaymentProvider,
   useListAdminPaymentMethods,
   useUpdateAdminPaymentMethod,
   useUpdateAdminPaymentProvider,
+  useVerifyAdminPaymentProvider,
   type PaymentMethodConfig,
+  type PaymentProviderSettings,
+  type PaymentProviderVerification,
 } from "@workspace/api-client-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AdminEmptyState,
   AdminError,
@@ -29,6 +39,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+type PaymentNotificationSettings = {
+  autoInviteEnabled: boolean;
+  autoInviteDelaySeconds: number;
+  updatedAt: string | null;
+};
 
 const PROVIDERS = [
   {
@@ -51,31 +67,29 @@ const PROVIDERS = [
   },
 ] as const;
 
+function apiErrorMessage(error: unknown, fallback: string): string {
+  const e = error as { data?: { error?: string }; error?: string; message?: string } | null;
+  return e?.data?.error || e?.error || e?.message || fallback;
+}
+
 function credentialStatusCopy(
-  source: "none" | "replit_secrets" | "admin" | "mixed" | undefined,
-  configured: boolean,
+  settings: PaymentProviderSettings | undefined,
   secretNames: readonly string[],
 ) {
-  if (source === "replit_secrets") {
-    return configured
-      ? "Credenciales activas desde Secrets de Replit. No hace falta pegarlas en este formulario."
-      : `Hay Secrets de Replit, pero faltan llaves para activarlo (${secretNames.join(", ")}).`;
+  const effectiveSource = settings?.effectiveSource;
+  if (effectiveSource === "replit_secrets") {
+    return settings?.configured
+      ? "Credenciales activas desde Replit Secrets (prioridad atómica sobre base de datos)."
+      : `Replit Secrets está activo para este proveedor, pero faltan requisitos para operar en Live (${secretNames.join(", ")}).`;
   }
-  if (configured && !source) {
-    return "Credenciales activas desde Secrets de Replit o este formulario.";
+  if (effectiveSource === "admin") {
+    return "Respaldo guardado en base de datos (solo activo cuando Replit Secrets no define llaves para este proveedor).";
   }
-  if (source === "admin") {
-    return "Credenciales guardadas aquí. Si también hay Secrets de Replit, las de este formulario tienen prioridad.";
-  }
-  if (source === "mixed") {
-    return "Hay llaves en admin y en Replit Secrets. Las de admin ganan; Replit completa las que falten.";
-  }
-  return `El servidor usa Replit → Secrets (${secretNames.join(", ")}) si existen. Este formulario es un respaldo opcional.`;
+  return `El servidor toma las llaves de Replit → Secrets (${secretNames.join(", ")}) cuando existen.`;
 }
 
 function methodIcon(code: string): LucideIcon {
   if (code === "CASH_ON_PICKUP") return Banknote;
-  if (code === "PAYPAL" || code === "MERCADO_PAGO") return CreditCard;
   return CreditCard;
 }
 
@@ -91,6 +105,41 @@ function StatusBadge({ configured }: { configured: boolean }) {
       )}
     >
       {configured ? "Configurado" : "Sin configurar"}
+    </Badge>
+  );
+}
+
+function EnvironmentBadge({
+  environment,
+}: {
+  environment: "sandbox" | "live" | "conflict" | undefined;
+}) {
+  if (environment === "conflict") {
+    return (
+      <Badge
+        variant="outline"
+        className="rounded-none border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-destructive"
+      >
+        Conflicto
+      </Badge>
+    );
+  }
+  if (environment === "live") {
+    return (
+      <Badge
+        variant="outline"
+        className="rounded-none border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-900"
+      >
+        Live
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      variant="outline"
+      className="rounded-none border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-900"
+    >
+      Sandbox
     </Badge>
   );
 }
@@ -184,7 +233,7 @@ function MethodCard({
           hint={
             configured
               ? "Si está activo, el cliente puede elegirlo."
-              : "Necesita credenciales antes de mostrarse (excepto efectivo)."
+              : "Requiere configuración válida del ambiente y credenciales antes de activarse."
           }
           checked={method.enabled}
           disabled={busy || (!configured && !isCash)}
@@ -233,19 +282,29 @@ function ProviderCredentialsCard({
   secretLabel,
   webhookLabel,
   secretNames,
-}: (typeof PROVIDERS)[number]) {
+  onMutated,
+}: (typeof PROVIDERS)[number] & { onMutated: () => void }) {
   const { toast } = useToast();
   const provider = useGetAdminPaymentProvider(code);
   const updateProvider = useUpdateAdminPaymentProvider();
+  const clearProvider = useClearAdminPaymentProvider();
+  const verifyProvider = useVerifyAdminPaymentProvider();
   const [publicKey, setPublicKey] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
   const [sandbox, setSandbox] = useState<boolean | null>(null);
+  const [verification, setVerification] = useState<PaymentProviderVerification | null>(null);
   const settings = provider.data;
   const sandboxValue = sandbox ?? settings?.sandbox ?? true;
   const sandboxLocked = settings?.sandboxLocked ?? true;
   const configured = Boolean(settings?.configured);
-  const fromReplit = settings?.credentialSource === "replit_secrets" || settings?.credentialSource === "mixed";
+  const effectiveSource = settings?.effectiveSource;
+  const managedBySecrets = code === "PAYPAL" && effectiveSource === "replit_secrets";
+  const hasLegacyDb = Boolean(
+    settings?.legacyDbSettingsIgnored ||
+      settings?.credentialSource === "admin" ||
+      settings?.credentialSource === "mixed",
+  );
 
   return (
     <article className="border border-border bg-card">
@@ -260,11 +319,14 @@ function ProviderCredentialsCard({
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <StatusBadge configured={configured} />
-          {fromReplit ? (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <EnvironmentBadge environment={settings?.environment} />
+            <StatusBadge configured={configured} />
+          </div>
+          {effectiveSource === "replit_secrets" ? (
             <Badge
               variant="outline"
-              className="rounded-none border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] border-border bg-muted/60 text-muted-foreground"
+              className="rounded-none border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
             >
               Replit Secrets
             </Badge>
@@ -272,31 +334,53 @@ function ProviderCredentialsCard({
         </div>
       </div>
 
-      <div className="space-y-5 px-5 py-5 sm:px-6">
-        <p className="text-sm text-muted-foreground">
-          {credentialStatusCopy(settings?.credentialSource, configured, secretNames)}
-        </p>
+      <div className="space-y-4 px-5 py-5 sm:px-6">
+        <p className="text-sm text-muted-foreground">{credentialStatusCopy(settings, secretNames)}</p>
 
-        {settings?.publicKeyMasked ? (
-          <p className="border border-border bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground">
-            {publicKeyLabel}: {settings.publicKeyMasked}
-          </p>
+        {settings?.conflict ? (
+          <div className="border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
+            <p className="font-semibold">Conflicto de configuración detectado (fail-closed)</p>
+            <p className="mt-1">{settings.conflict}</p>
+          </div>
+        ) : settings?.productionBlockReason ? (
+          <div className="border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-950">
+            <p className="font-semibold">Bloqueo de seguridad para producción</p>
+            <p className="mt-1">{settings.productionBlockReason}</p>
+          </div>
         ) : null}
-        {settings?.accessTokenConfigured ? (
-          <p className="border border-border bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground">
-            {secretLabel}: configurado
-          </p>
+
+        {settings?.legacyDbSettingsIgnored ? (
+          <div className="border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-950">
+            <p className="font-semibold">Credenciales legacy en BD ignoradas</p>
+            <p className="mt-1 leading-relaxed text-amber-900/90">
+              Existe un registro antiguo en base de datos ({settings.legacyDbSandbox ? "Sandbox" : "Live"}), pero está
+              descartado porque Replit Secrets tiene prioridad atómica. Puedes limpiar ese residuo.
+            </p>
+          </div>
         ) : null}
-        {settings?.webhookSecretConfigured ? (
-          <p className="border border-border bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground">
-            {webhookLabel}: configurado
-          </p>
-        ) : null}
+
+        <div className="space-y-1.5">
+          {settings?.publicKeyMasked ? (
+            <p className="border border-border bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground">
+              {publicKeyLabel}: {settings.publicKeyMasked}
+            </p>
+          ) : null}
+          {settings?.accessTokenConfigured ? (
+            <p className="border border-border bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground">
+              {secretLabel}: configurado
+            </p>
+          ) : null}
+          {settings?.webhookSecretConfigured ? (
+            <p className="border border-border bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground">
+              {webhookLabel}: configurado
+            </p>
+          ) : null}
+        </div>
 
         <div className="flex items-center justify-between gap-4 border border-border bg-muted/20 px-3 py-3">
           <div>
             <Label htmlFor={`${code}-sandbox`} className="text-sm font-medium">
-              Modo sandbox
+              Modo Sandbox
             </Label>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {code === "PAYPAL"
@@ -316,7 +400,82 @@ function ProviderCredentialsCard({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-1">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="rounded-none"
+            disabled={verifyProvider.isPending}
+            onClick={async () => {
+              try {
+                const res = await verifyProvider.mutateAsync({ provider: code });
+                setVerification(res);
+                await provider.refetch();
+                onMutated();
+                toast({
+                  title: res.ok ? `${title}: verificación exitosa` : `${title}: verificación fallida`,
+                  description: res.message,
+                  variant: res.ok ? "default" : "destructive",
+                });
+              } catch (error) {
+                toast({
+                  title: `No se pudo verificar ${title}`,
+                  description: apiErrorMessage(error, "Error al consultar estado."),
+                  variant: "destructive",
+                });
+              }
+            }}
+          >
+            <ShieldCheck className="mr-1.5 h-4 w-4" />
+            {verifyProvider.isPending ? "Verificando…" : "Verificar OAuth (sin cobro)"}
+          </Button>
+
+          {hasLegacyDb ? (
+            <Button
+              variant="outline"
+              className="rounded-none"
+              disabled={clearProvider.isPending}
+              onClick={async () => {
+                try {
+                  await clearProvider.mutateAsync({ provider: code });
+                  await provider.refetch();
+                  onMutated();
+                  toast({ title: `Respaldo legacy en BD eliminado (${title})` });
+                } catch (error) {
+                  toast({
+                    title: "No se pudo limpiar respaldo en BD",
+                    description: apiErrorMessage(error, "Inténtalo de nuevo."),
+                    variant: "destructive",
+                  });
+                }
+              }}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" />
+              {clearProvider.isPending ? "Limpiando…" : "Limpiar respaldo en BD"}
+            </Button>
+          ) : null}
+        </div>
+
+        {verification ? (
+          <div
+            className={cn(
+              "border px-3 py-2.5 text-xs",
+              verification.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                : "border-destructive/40 bg-destructive/10 text-destructive",
+            )}
+          >
+            <p className="flex items-center gap-1.5 font-semibold">
+              {verification.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+              {verification.message}
+            </p>
+            <p className="mt-1 font-mono text-[11px] opacity-85">
+              host={verification.host} · oauth={verification.oauthStatus} · webhook=
+              {verification.webhookIdConfigured ? "ok" : "faltante"}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-1">
           <div>
             <Label htmlFor={`${code}-public`}>{publicKeyLabel}</Label>
             <Input
@@ -324,8 +483,11 @@ function ProviderCredentialsCard({
               className="mt-1.5 rounded-none"
               value={publicKey}
               onChange={(e) => setPublicKey(e.target.value)}
+              disabled={managedBySecrets}
               autoComplete="off"
-              placeholder="Opcional si ya está en Replit Secrets"
+              placeholder={
+                managedBySecrets ? "Administrado por Replit Secrets" : "Opcional si no está en Replit Secrets"
+              }
             />
           </div>
           <div>
@@ -336,8 +498,11 @@ function ProviderCredentialsCard({
               type="password"
               value={accessToken}
               onChange={(e) => setAccessToken(e.target.value)}
+              disabled={managedBySecrets}
               autoComplete="new-password"
-              placeholder="Opcional si ya está en Replit Secrets"
+              placeholder={
+                managedBySecrets ? "Administrado por Replit Secrets" : "Opcional si no está en Replit Secrets"
+              }
             />
           </div>
           <div>
@@ -348,15 +513,18 @@ function ProviderCredentialsCard({
               type="password"
               value={webhookSecret}
               onChange={(e) => setWebhookSecret(e.target.value)}
+              disabled={managedBySecrets}
               autoComplete="new-password"
-              placeholder="Opcional si ya está en Replit Secrets"
+              placeholder={
+                managedBySecrets ? "Administrado por Replit Secrets" : "Opcional si no está en Replit Secrets"
+              }
             />
           </div>
         </div>
 
         <Button
           className="w-full rounded-none sm:w-auto"
-          disabled={updateProvider.isPending}
+          disabled={managedBySecrets || updateProvider.isPending}
           onClick={async () => {
             try {
               if (
@@ -380,14 +548,19 @@ function ProviderCredentialsCard({
               setWebhookSecret("");
               await provider.refetch();
               setSandbox(null);
+              onMutated();
               toast({
                 title: updated.sandbox ? "Configuración guardada" : "PayPal Live activado",
                 description: updated.sandbox
                   ? undefined
                   : "Verifica el webhook Live y haz una prueba controlada.",
               });
-            } catch {
-              toast({ title: `No se pudo guardar ${title}`, variant: "destructive" });
+            } catch (error) {
+              toast({
+                title: `No se pudo guardar ${title}`,
+                description: apiErrorMessage(error, "Verifica las políticas de ambiente."),
+                variant: "destructive",
+              });
             }
           }}
         >
@@ -400,8 +573,24 @@ function ProviderCredentialsCard({
 
 export default function AdminPaymentMethods() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const methods = useListAdminPaymentMethods();
+  const paypal = useGetAdminPaymentProvider("PAYPAL");
   const updateMethod = useUpdateAdminPaymentMethod();
+  const notificationSettings = useQuery({
+    queryKey: ["admin-payment-notification-settings"],
+    queryFn: () => customFetch<PaymentNotificationSettings>("/api/admin/payment-notification-settings"),
+  });
+  const updateNotificationSettings = useMutation({
+    mutationFn: (data: Partial<PaymentNotificationSettings>) =>
+      customFetch<PaymentNotificationSettings>("/api/admin/payment-notification-settings", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["admin-payment-notification-settings"], data);
+    },
+  });
 
   const patchMethod = async (
     code: string,
@@ -411,29 +600,53 @@ export default function AdminPaymentMethods() {
       await updateMethod.mutateAsync({ code, data });
       await methods.refetch();
     } catch (error) {
-      const coded = error as { error?: string };
       toast({
-        title: code === "CASH_ON_PICKUP" ? "Delivery no permitido para efectivo al recoger" : "No se pudo actualizar",
-        description: coded.error,
+        title:
+          code === "CASH_ON_PICKUP"
+            ? "Delivery no permitido para efectivo al recoger"
+            : "No se pudo actualizar",
+        description: apiErrorMessage(error, "Revisa la configuración del proveedor."),
         variant: "destructive",
       });
     }
   };
+
+  const paypalSettings = paypal.data;
 
   return (
     <AdminLayout>
       <AdminPageShell>
         <AdminPageHeader
           title="Formas de pago"
-          description="Decide qué métodos ve el cliente en checkout y administra las credenciales de cada proveedor."
+          description="Decide qué métodos ve el cliente en checkout. Replit Secrets tiene prioridad atómica sobre cualquier credencial guardada en base de datos."
         />
 
-        <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:px-5">
-          <p className="font-medium">Antes de activar cobros Live</p>
-          <p className="mt-1 leading-relaxed text-amber-950/80">
-            Configura <span className="font-mono text-xs">PAYMENT_ENVIRONMENT=live</span>, reemplaza las credenciales guardadas por las de Live y registra el webhook Live. El servidor fuerza Sandbox mientras el entorno no sea Live.
-          </p>
-        </div>
+        {paypalSettings?.conflict ? (
+          <div className="border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:px-5">
+            <p className="font-medium">Conflicto de ambiente en PayPal</p>
+            <p className="mt-1 leading-relaxed">{paypalSettings.conflict}</p>
+          </div>
+        ) : paypalSettings?.environment === "live" && paypalSettings?.configured ? (
+          <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:px-5">
+            <p className="font-medium">PayPal configurado en ambiente Live</p>
+            <p className="mt-1 leading-relaxed text-emerald-900/80">
+              Las credenciales provienen de <span className="font-mono text-xs">{paypalSettings.effectiveSource}</span>{" "}
+              y el webhook está configurado.
+            </p>
+          </div>
+        ) : (
+          <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:px-5">
+            <p className="font-medium">
+              {paypalSettings?.environment === "live"
+                ? "PayPal Live pendiente de completar requisitos"
+                : "Ambiente Sandbox / pruebas"}
+            </p>
+            <p className="mt-1 leading-relaxed text-amber-950/80">
+              {paypalSettings?.productionBlockReason ??
+                "En producción PayPal permanece bloqueado hasta configurar PAYPAL_ENVIRONMENT=live, credenciales Live y PAYPAL_WEBHOOK_ID."}
+            </p>
+          </div>
+        )}
 
         {methods.isLoading ? <AdminLoading label="Cargando formas de pago…" /> : null}
         {methods.isError ? (
@@ -472,14 +685,72 @@ export default function AdminPaymentMethods() {
           <div>
             <h2 className="font-serif text-lg tracking-tight text-foreground sm:text-xl">Credenciales de proveedores</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Las credenciales guardadas aquí tienen prioridad sobre Replit Secrets. Al guardarlas, los secretos no se vuelven a mostrar.
+              Replit Secrets manda siempre que exista. Si hay residuos antiguos de Sandbox en base de datos, límpialos desde aquí.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {PROVIDERS.map((provider) => (
-              <ProviderCredentialsCard key={provider.code} {...provider} />
+              <ProviderCredentialsCard
+                key={provider.code}
+                {...provider}
+                onMutated={() => {
+                  methods.refetch();
+                }}
+              />
             ))}
           </div>
+        </section>
+
+        <section className="space-y-4 border border-border bg-background px-4 py-5 sm:px-5">
+          <div>
+            <h2 className="font-serif text-lg tracking-tight text-foreground sm:text-xl">
+              Invitación automática de pago
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Envía el correo de recuperación PayPal Live solo a pedidos nuevos elegibles. Off por defecto;
+              no barre historial.
+            </p>
+          </div>
+          {notificationSettings.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando configuración…</p>
+          ) : notificationSettings.isError ? (
+            <p className="text-sm text-destructive">No se pudo cargar la configuración de auto-envío.</p>
+          ) : (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <Label htmlFor="auto-invite-enabled">Auto-enviar enlace al crear pedido PayPal</Label>
+                <p className="text-xs text-muted-foreground">
+                  Retraso {notificationSettings.data?.autoInviteDelaySeconds ?? 120}s · solo Live listo
+                </p>
+              </div>
+              <Switch
+                id="auto-invite-enabled"
+                checked={Boolean(notificationSettings.data?.autoInviteEnabled)}
+                disabled={updateNotificationSettings.isPending || !paypalSettings?.productionLiveReady}
+                onCheckedChange={async (checked) => {
+                  try {
+                    await updateNotificationSettings.mutateAsync({ autoInviteEnabled: checked });
+                    toast({
+                      title: checked
+                        ? "Auto-envío de enlace activado"
+                        : "Auto-envío de enlace desactivado",
+                    });
+                  } catch (error) {
+                    toast({
+                      title: "No se pudo actualizar el auto-envío",
+                      description: apiErrorMessage(error, "Inténtalo de nuevo."),
+                      variant: "destructive",
+                    });
+                  }
+                }}
+              />
+            </div>
+          )}
+          {!paypalSettings?.productionLiveReady ? (
+            <p className="text-xs text-amber-900">
+              El auto-envío permanece bloqueado hasta que PayPal Live esté listo.
+            </p>
+          ) : null}
         </section>
       </AdminPageShell>
     </AdminLayout>

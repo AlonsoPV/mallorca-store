@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import * as XLSX from "xlsx";
 import { AdminLayout } from "@/components/layout/admin-layout";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +16,12 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
+import {
+  csvToMatrix,
+  downloadXlsx,
+  matrixToCsv,
+  parseXlsxFirstSheet,
+} from "@/lib/admin-xlsx";
 
 const MAPPING_STORAGE_KEY = "mallorca_product_import_mapping";
 const UPDATE_FIELDS = [
@@ -179,34 +184,36 @@ export default function AdminImport({
       pickupAvailable: true,
       deliveryAvailable: true,
     };
-    const sheet = XLSX.utils.aoa_to_sheet([
+    const matrix = [
       fields,
-      fields.map((key) => example[key] ?? ""),
-    ]);
-    sheet["!cols"] = fields.map((key) => ({
-      wch: Math.max(18, key.length + 2),
-    }));
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, "Productos");
-    XLSX.writeFile(book, "plantilla_productos_inventario.xlsx");
+      fields.map((key) => String(example[key] ?? "")),
+    ];
+    downloadXlsx("plantilla_productos_inventario.xlsx", matrix);
   };
   const readFile = async (file: File) => {
     setPreview(undefined);
     setResult(undefined);
     setCsv("");
     try {
-      const book = XLSX.read(await file.arrayBuffer(), {
-        type: "array",
-        raw: true,
-      });
-      const sheet = book.Sheets[book.SheetNames[0]];
-      if (!sheet) throw new Error("El archivo no contiene hojas.");
-      const rows = XLSX.utils.sheet_to_json<string[]>(sheet, {
-        header: 1,
-        blankrows: false,
-        raw: false,
-      });
-      const columns = (rows[0] ?? []).map(String);
+      const isXlsx = /\.xlsx$/i.test(file.name);
+      const isCsv =
+        /\.csv$/i.test(file.name) ||
+        (!file.type && !isXlsx) ||
+        file.type.includes("csv") ||
+        file.type === "text/plain";
+      if (!isXlsx && !isCsv) {
+        throw new Error("Usa un archivo CSV o Excel (.xlsx).");
+      }
+      let text: string;
+      if (isXlsx) {
+        const matrix = await parseXlsxFirstSheet(await file.arrayBuffer());
+        if (!matrix.length) throw new Error("La hoja está vacía.");
+        text = matrixToCsv(matrix);
+      } else {
+        text = await file.text();
+      }
+      const matrix = csvToMatrix(text);
+      const columns = (matrix[0] ?? []).map((c) => c.trim());
       if (
         !columns.length ||
         columns.some((c) => !c.trim()) ||
@@ -215,7 +222,7 @@ export default function AdminImport({
         throw new Error(
           "Revisa los encabezados: deben ser únicos y no estar vacíos.",
         );
-      setCsv(XLSX.utils.sheet_to_csv(sheet, { blankrows: false }));
+      setCsv(text);
       setHeaders(columns);
       setMapping(getInitialMapping(columns));
       setFileName(file.name);
@@ -308,7 +315,7 @@ export default function AdminImport({
       <input
         ref={fileInput}
         type="file"
-        accept=".csv,.xlsx"
+        accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         className="sr-only"
         aria-label="Archivo de productos e inventario"
         disabled={busy}

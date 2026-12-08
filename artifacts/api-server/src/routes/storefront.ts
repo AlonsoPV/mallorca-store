@@ -25,6 +25,7 @@ import {
   serializeBranch,
 } from "../lib/catalog";
 import { subscribeToCatalogChanges } from "../lib/catalog-events";
+import { publicValidationError } from "../lib/public-validation-error";
 import {
   loadStoredMailboxes,
   resolveCareersRecipient,
@@ -33,8 +34,10 @@ import {
 import { logger } from "../lib/logger";
 import { listStoreMenus, readStoreMenuFile } from "../lib/store-menus";
 import { listHomeCarouselSlides, readHomeCarouselImage } from "../lib/home-carousel";
+import { rateLimit } from "../lib/rate-limit";
 
 const router: IRouter = Router();
+const MAX_CAREERS_PDF_BYTES = 25 * 1024 * 1024;
 
 function sitemapOrigin() {
   const raw = String(process.env.PUBLIC_APP_URL || process.env.STOREFRONT_PUBLIC_URL || "")
@@ -154,7 +157,7 @@ router.get("/branches/:slug", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   const params = GetBranchParams.safeParse(req.params);
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: publicValidationError("Sucursal inválida", params.error.message) });
     return;
   }
 
@@ -219,7 +222,7 @@ router.get("/products", async (req, res): Promise<void> => {
   }
   const query = ListProductsQueryParams.safeParse(rawQuery);
   if (!query.success) {
-    res.status(400).json({ error: query.error.message });
+    res.status(400).json({ error: publicValidationError("Filtros de producto inválidos", query.error.message) });
     return;
   }
 
@@ -234,12 +237,12 @@ router.get("/products/:slug", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   const params = GetProductParams.safeParse(req.params);
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: publicValidationError("Producto inválido", params.error.message) });
     return;
   }
   const query = GetProductQueryParams.safeParse(req.query);
   if (!query.success) {
-    res.status(400).json({ error: query.error.message });
+    res.status(400).json({ error: publicValidationError("Parámetros de producto inválidos", query.error.message) });
     return;
   }
 
@@ -312,10 +315,15 @@ const careersApplySchema = z.object({
   cvBase64: z.string().min(1),
 });
 
-router.post("/careers/apply", async (req, res): Promise<void> => {
+router.post(
+  "/careers/apply",
+  rateLimit({ name: "careers-apply", windowMs: 60 * 60_000, max: 5 }),
+  async (req, res): Promise<void> => {
   const parsed = careersApplySchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || "Datos inválidos" });
+    res.status(400).json({
+      error: publicValidationError("Datos inválidos", parsed.error.issues[0]?.message),
+    });
     return;
   }
 
@@ -324,6 +332,10 @@ router.post("/careers/apply", async (req, res): Promise<void> => {
   const pdfBuffer = Buffer.from(rawBase64, "base64");
   if (!pdfBuffer.length) {
     res.status(400).json({ error: "Adjunta un archivo PDF válido." });
+    return;
+  }
+  if (pdfBuffer.length > MAX_CAREERS_PDF_BYTES) {
+    res.status(413).json({ error: "El archivo PDF es demasiado grande." });
     return;
   }
   if (pdfBuffer.subarray(0, 5).toString("ascii") !== "%PDF-") {

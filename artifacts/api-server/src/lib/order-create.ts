@@ -1,4 +1,5 @@
 import { enqueueOrderEmails } from "./order-emails";
+import { enqueuePaymentLinkAutoInvite } from "./payments/payment-link-auto-invite.ts";
 import crypto from "node:crypto";
 import { and, eq, lt, sql } from "drizzle-orm";
 import {
@@ -650,6 +651,15 @@ export async function createOrder(
       fulfillmentMethod: created.fulfillmentMethod,
       lineCount: items.length,
     }, "Order created");
+
+    if (
+      created.paymentMethod === "PAYPAL" &&
+      created.paymentStatus !== "paid" &&
+      created.paymentStatus !== "cancelled" &&
+      created.status !== "cancelled"
+    ) {
+      await enqueuePaymentLinkAutoInvite(created.id);
+    }
 
     return { ...priced, maxLeadTimeMinutes, order: created, items, errors: [] };
   } catch (error) {

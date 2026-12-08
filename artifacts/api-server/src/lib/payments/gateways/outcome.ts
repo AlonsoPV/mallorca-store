@@ -23,10 +23,14 @@ export function decideGatewayOutcome(input: {
   const { payment } = input;
   if (payment.status === "approved") {
     if (input.paymentStatus === "paid") return { action: "ignore", reason: "already_paid" };
-    if (!payment.currency) return { action: "ignore", reason: "currency" };
-    const currency = payment.currency.toUpperCase();
+    if (payment.amount == null || !Number.isFinite(Number(payment.amount))) {
+      return { action: "ignore", reason: "missing_amount" };
+    }
+    if (!payment.currency || !payment.currency.trim()) {
+      return { action: "ignore", reason: "missing_currency" };
+    }
+    const currency = payment.currency.trim().toUpperCase();
     if (currency !== "MXN") return { action: "ignore", reason: "currency" };
-    if (payment.amount == null) return { action: "ignore", reason: "amount" };
     const expected = Number(input.orderTotal);
     const captured = Number(payment.amount);
     if (!Number.isFinite(expected) || !Number.isFinite(captured) || !amountsMatch(expected, captured)) {

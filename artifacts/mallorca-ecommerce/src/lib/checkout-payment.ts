@@ -7,6 +7,37 @@ export type CheckoutPaymentOption = {
 const ONLINE_CODES = new Set(["PAYPAL", "MERCADO_PAGO", "ONLINE"]);
 const CASH_CODES = new Set(["CASH_ON_PICKUP", "CASH"]);
 
+export function isSandboxPaymentLink(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "sandbox.paypal.com" || host.endsWith(".sandbox.paypal.com");
+  } catch {
+    return false;
+  }
+}
+
+export function orderHasSandboxPayment(order: {
+  paymentEnvironment?: string | null;
+  paymentLinkIsSandbox?: boolean;
+  paymentLinkUrl?: string | null;
+}): boolean {
+  return Boolean(
+    order.paymentLinkIsSandbox ||
+      order.paymentEnvironment === "sandbox" ||
+      isSandboxPaymentLink(order.paymentLinkUrl),
+  );
+}
+
+export function sanitizeCustomerPaymentLink(order: {
+  paymentEnvironment?: string | null;
+  paymentLinkIsSandbox?: boolean;
+  paymentLinkUrl?: string | null;
+}): string | null {
+  if (orderHasSandboxPayment(order)) return null;
+  return order.paymentLinkUrl ?? null;
+}
+
 export function isOnlineCheckoutPayment(code: string | null | undefined): boolean {
   return Boolean(code && ONLINE_CODES.has(code));
 }
@@ -80,7 +111,10 @@ export function paymentSyncShouldStop(
     return result.reason === "missing_checkout";
   }
   if (isSettledPaymentError(error)) return true;
-  const status = (error as { status?: number } | null)?.status ?? 0;
+  const e = error as { status?: number; data?: { code?: string } | null } | null;
+  const status = e?.status ?? 0;
+  const code = e?.data?.code ?? "";
+  if (status === 409 && code === "PAYMENT_ENVIRONMENT_MISMATCH") return true;
   if (status === 404 || status === 400 || status === 401 || status === 403) return true;
   return status >= 500 && status !== 502 && status !== 503;
 }

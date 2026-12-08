@@ -125,17 +125,45 @@ async function stopTestServer() {
 }
 
 test.before(async () => {
-  const [category] = await db
+  let [category] = await db
     .select({ id: categoriesTable.id })
     .from(categoriesTable)
     .limit(1);
-  const [branch] = await db
+  if (!category) {
+    [category] = await db
+      .insert(categoriesTable)
+      .values({
+        name: `Promo Cat ${testKey}`,
+        slug: `promo-cat-${testKey}`,
+        active: true,
+        sortOrder: 1,
+      })
+      .returning({ id: categoriesTable.id });
+  }
+  let [branch] = await db
     .select({ id: branchesTable.id, slug: branchesTable.slug })
     .from(branchesTable)
     .where(eq(branchesTable.active, true))
     .limit(1);
-  if (!category || !branch) {
-    throw new Error("Promotion integration test requires a category and active branch");
+  if (!branch) {
+    [branch] = await db
+      .insert(branchesTable)
+      .values({
+        name: `Promo Branch ${testKey}`,
+        slug: `promo-br-${testKey}`,
+        shortName: "Promo",
+        address: "Calle Promo 1",
+        neighborhood: "Centro",
+        city: "CDMX",
+        state: "CDMX",
+        postalCode: "06000",
+        phone: "5554444444",
+        email: `promo-${testKey}@example.invalid`,
+        mapsUrl: "https://maps.example.invalid",
+        active: true,
+        status: "active",
+      })
+      .returning({ id: branchesTable.id, slug: branchesTable.slug });
   }
 
   branchId = branch.id;

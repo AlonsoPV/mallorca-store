@@ -7,10 +7,10 @@ import { AdminLayout } from "@/components/layout/admin-layout";
 import {
   useGetAdminOrder,
   useUpdateAdminOrder,
-  useCreateAdminOrderPaymentLink,
   useRecordAdminOrderPayment,
   getListAdminOrdersQueryKey,
   getGetAdminOrderQueryKey,
+  customFetch,
   type OrderStatusUpdateStatus,
   type PaymentMethod,
 } from "@workspace/api-client-react";
@@ -18,6 +18,7 @@ import { Link, useParams, useSearch } from "wouter";
 import {
   ArrowLeft,
   ChevronDown,
+  Copy,
   Loader2,
   Mail,
   MoreHorizontal,
@@ -51,7 +52,7 @@ import {
 } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { sanitizeErrorCopy } from "@/lib/cart-recovery";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { normalizeSearch } from "@/lib/admin-search-params";
 import {
   formatOrderDate,
@@ -64,6 +65,7 @@ import {
   ORDER_STATUS_PIPELINE,
   type OrderStatus,
 } from "@/lib/order-status";
+import { orderHasSandboxPayment, sanitizeCustomerPaymentLink } from "@/lib/checkout-payment";
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -75,6 +77,58 @@ import {
   whatsappComposeUrl,
 } from "@/lib/order-source";
 import { cn } from "@/lib/utils";
+
+type PaymentLinkPreview = {
+  allowSend: boolean;
+  allowCopy: boolean;
+  code: string;
+  message: string;
+  productionLiveReady: boolean;
+  productionBlockReason: string | null;
+  provider: "PAYPAL";
+  orderNumber: string;
+  total: number;
+  pendingAmount: number;
+  paymentMethod: string | null;
+  paymentStatus: string;
+  lastUpdatedAt: string | null;
+  reconciliation: string | null;
+  sandboxHistorical: boolean;
+  activeLinkExpiresAt: string | null;
+  customerEmail: string;
+  branchName: string | null;
+  lastNotification: {
+    at: string;
+    status: string;
+    recipient: string | null;
+    type: string;
+  } | null;
+  preview: { subject: string; html: string; text: string };
+  history: Array<{
+    tokenId: number;
+    createdAt: string;
+    recipientEmail: string | null;
+    result: "sent" | "failed";
+    type?: string;
+  }>;
+};
+
+function paymentSectionTitle(order: {
+  paymentStatus: string;
+  status: string;
+  total: number;
+  amountPaid?: number | null;
+}, preview?: PaymentLinkPreview | null): string {
+  if (preview?.sandboxHistorical) return "Prueba histórica — No cobrable";
+  if (order.paymentStatus === "paid") return "Pagado";
+  if (order.status === "cancelled" || order.paymentStatus === "cancelled") return "Cancelado";
+  if (order.paymentStatus === "processing") {
+    return "Procesando";
+  }
+  const pending = pendingPaymentAmount(order.total, order.amountPaid);
+  if (pending > 0) return `Pago pendiente — ${formatPriceMx(pending)}`;
+  return "Pago del pedido";
+}
 
 function pipelineHighlight(status: string): OrderStatus {
   if (status === "paid" || status === "pending_payment") return "confirmed";
@@ -111,7 +165,6 @@ export default function AdminOrderDetail() {
 
   const { data: order, isLoading, isError, refetch } = useGetAdminOrder(id);
   const updateOrder = useUpdateAdminOrder();
-  const paymentLink = useCreateAdminOrderPaymentLink();
   const recordPayment = useRecordAdminOrderPayment();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -129,6 +182,17 @@ export default function AdminOrderDetail() {
   const [overrideReason, setOverrideReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [sendLinkOpen, setSendLinkOpen] = useState(false);
+  const [sendLinkRecipient, setSendLinkRecipient] = useState("");
+  const [sendLinkConfirm, setSendLinkConfirm] = useState(false);
+  const [sendLinkPending, setSendLinkPending] = useState(false);
+  const [copyLinkPending, setCopyLinkPending] = useState(false);
+
+  const paymentLinkPreview = useQuery({
+    queryKey: ["admin-payment-link", id],
+    queryFn: () => customFetch<PaymentLinkPreview>(`/api/admin/orders/${id}/payment-link`),
+    enabled: Boolean(id) && Boolean(order),
+  });
 
   const primary = order ? getPrimaryNextStatus(order.status) : null;
   const pendingAmount = order ? pendingPaymentAmount(order.total, order.amountPaid) : 0;
@@ -145,6 +209,7 @@ export default function AdminOrderDetail() {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: getGetAdminOrderQueryKey(id) });
     queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
+    queryClient.invalidateQueries({ queryKey: ["admin-payment-link", id] });
   };
 
   const openPayDialog = () => {
@@ -336,7 +401,7 @@ export default function AdminOrderDetail() {
                                 scheduledStart: order.scheduledStart,
                                 total: order.total,
                                 paymentStatus: order.paymentStatus,
-                                link: order.paymentLinkUrl,
+                                link: sanitizeCustomerPaymentLink(order),
                               }),
                             )}
                             target="_blank"
@@ -347,19 +412,14 @@ export default function AdminOrderDetail() {
                         </DropdownMenuItem>
                       ) : null}
                       <DropdownMenuItem
-                        disabled={paymentLink.isPending}
-                        onClick={async () => {
-                          try {
-                            const res = await paymentLink.mutateAsync({ id: order.id });
-                            toast({ title: "Link de pago generado" });
-                            refresh();
-                            window.open(res.url, "_blank");
-                          } catch {
-                            toast({ title: "No se pudo generar link", variant: "destructive" });
-                          }
+                        onClick={() => {
+                          setSendLinkRecipient(paymentLinkPreview.data?.customerEmail || order.customerEmail || "");
+                          setSendLinkConfirm(false);
+                          setSendLinkOpen(true);
+                          void paymentLinkPreview.refetch();
                         }}
                       >
-                        Generar link de pago
+                        Enviar enlace de pago
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {order.status !== "cancelled" ? (
@@ -473,7 +533,7 @@ export default function AdminOrderDetail() {
                                   scheduledStart: order.scheduledStart,
                                   total: order.total,
                                   paymentStatus: order.paymentStatus,
-                                  link: order.paymentLinkUrl,
+                                  link: sanitizeCustomerPaymentLink(order),
                                 }),
                               )}
                               target="_blank"
@@ -633,17 +693,21 @@ export default function AdminOrderDetail() {
               {/* Sticky ops summary */}
               <aside className="space-y-4 md:sticky md:top-4 md:self-start">
                 <Section
-                  title="Pago"
+                  title={paymentSectionTitle(order, paymentLinkPreview.data)}
                   className={cn(
                     "border border-border bg-background px-4 py-4",
                     highlightCollect && "border-amber-600/30 bg-amber-50/80",
+                    paymentLinkPreview.data?.sandboxHistorical && "border-amber-600/40 bg-amber-50/80",
                   )}
                 >
                   <dl className="space-y-2 text-sm">
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">Método</dt>
                       <dd className="text-right font-medium">
-                        {PAYMENT_METHOD_LABELS[order.paymentMethod ?? ""] ??
+                        {PAYMENT_METHOD_LABELS[
+                          paymentLinkPreview.data?.paymentMethod ?? order.paymentMethod ?? ""
+                        ] ??
+                          paymentLinkPreview.data?.paymentMethod ??
                           order.paymentMethod ??
                           "—"}
                       </dd>
@@ -656,7 +720,11 @@ export default function AdminOrderDetail() {
                           unpaid ? "text-amber-800" : "text-emerald-800",
                         )}
                       >
-                        {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}
+                        {PAYMENT_STATUS_LABELS[
+                          paymentLinkPreview.data?.paymentStatus ?? order.paymentStatus
+                        ] ??
+                          paymentLinkPreview.data?.paymentStatus ??
+                          order.paymentStatus}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-3">
@@ -671,7 +739,7 @@ export default function AdminOrderDetail() {
                       <div className="flex justify-between gap-3 border-t border-amber-600/20 pt-2">
                         <dt className="font-semibold text-amber-900">Pendiente</dt>
                         <dd className="font-semibold tabular-nums text-amber-900">
-                          {formatPriceMx(pendingAmount)}
+                          {formatPriceMx(paymentLinkPreview.data?.pendingAmount ?? pendingAmount)}
                         </dd>
                       </div>
                     ) : order.paidAt ? (
@@ -679,7 +747,20 @@ export default function AdminOrderDetail() {
                         Cobrado {formatOrderDateTime(order.paidAt)}
                       </p>
                     ) : null}
+                    {paymentLinkPreview.data?.lastUpdatedAt ? (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Última actualización</dt>
+                        <dd className="text-right text-xs tabular-nums text-muted-foreground">
+                          {formatOrderDateTime(paymentLinkPreview.data.lastUpdatedAt)}
+                        </dd>
+                      </div>
+                    ) : null}
                   </dl>
+                  {paymentLinkPreview.data?.reconciliation ? (
+                    <p className="mt-2 border border-amber-600/30 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                      {paymentLinkPreview.data.reconciliation}
+                    </p>
+                  ) : null}
                   {order.paymentReference ? (
                     <p className="mt-2 text-xs text-muted-foreground">Ref: {order.paymentReference}</p>
                   ) : null}
@@ -689,21 +770,115 @@ export default function AdminOrderDetail() {
                   {order.providerPaymentId && order.providerPaymentId !== order.paymentReference ? (
                     <p className="mt-1 break-all text-xs text-muted-foreground">Transacción: {order.providerPaymentId}</p>
                   ) : null}
-                  {order.paymentLinkUrl ? (
-                    <a
-                      className="mt-2 inline-block text-xs text-primary underline"
-                      href={order.paymentLinkUrl}
-                      target="_blank"
-                      rel="noreferrer"
+                  {order.paymentEnvironment || paymentLinkPreview.data?.sandboxHistorical ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Ambiente pasarela:{" "}
+                      <span
+                        className={cn(
+                          "inline-block border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                          order.paymentEnvironment === "sandbox" || paymentLinkPreview.data?.sandboxHistorical
+                            ? "border-amber-600/40 bg-amber-50 text-amber-900"
+                            : "border-emerald-600/30 bg-emerald-50 text-emerald-900",
+                        )}
+                      >
+                        {order.paymentEnvironment === "sandbox" || paymentLinkPreview.data?.sandboxHistorical
+                          ? "Sandbox"
+                          : "Live"}
+                      </span>
+                    </p>
+                  ) : null}
+                  {paymentLinkPreview.data?.sandboxHistorical || orderHasSandboxPayment(order) ? (
+                    <div className="mt-2 border border-amber-600/40 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                      <p className="font-semibold">
+                        Link histórico de PayPal Sandbox (no válido para cobro productivo)
+                      </p>
+                      <p className="mt-1 text-amber-900/80">
+                        Este enlace pertenece al ambiente de pruebas y no se adjunta en WhatsApp.
+                        Puedes generar un enlace de recuperación Live si el pedido es elegible.
+                      </p>
+                    </div>
+                  ) : null}
+                  {paymentLinkPreview.data?.lastNotification ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Último correo enviado:{" "}
+                      {formatOrderDateTime(paymentLinkPreview.data.lastNotification.at)} /{" "}
+                      {paymentLinkPreview.data.lastNotification.status === "accepted"
+                        ? "enviado"
+                        : "falló"}
+                    </p>
+                  ) : null}
+                  {paymentLinkPreview.data?.activeLinkExpiresAt ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Enlace vigente hasta{" "}
+                      {formatOrderDateTime(paymentLinkPreview.data.activeLinkExpiresAt)}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 grid gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full rounded-none"
+                      disabled={
+                        copyLinkPending ||
+                        !paymentLinkPreview.data?.allowCopy
+                      }
+                      onClick={async () => {
+                        try {
+                          setCopyLinkPending(true);
+                          const result = await customFetch<{ url: string }>(
+                            `/api/admin/orders/${order.id}/payment-link/copy`,
+                            { method: "POST" },
+                          );
+                          await navigator.clipboard.writeText(result.url);
+                          toast({ title: "Enlace copiado" });
+                          refresh();
+                        } catch (error) {
+                          const data = (error as { data?: { code?: string } }).data;
+                          toast({
+                            title:
+                              data?.code === "LIVE_NOT_READY"
+                                ? "PayPal Live no está listo"
+                                : data?.code === "REQUIRES_RECONCILIATION"
+                                  ? "Requiere conciliación"
+                                  : "No se pudo copiar el enlace",
+                            description: sanitizeErrorCopy(error, "Inténtalo de nuevo."),
+                            variant: "destructive",
+                          });
+                        } finally {
+                          setCopyLinkPending(false);
+                        }
+                      }}
                     >
-                      Abrir link de pago
-                    </a>
-                  ) : null}
-                  {unpaid ? (
-                    <Button className="mt-3 w-full rounded-none" onClick={openPayDialog}>
-                      Registrar pago
+                      {copyLinkPending ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Copy className="mr-2 h-4 w-4" />
+                      )}
+                      Copiar enlace
                     </Button>
-                  ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full rounded-none"
+                      disabled={!paymentLinkPreview.data?.allowSend}
+                      onClick={() => {
+                        setSendLinkRecipient(
+                          paymentLinkPreview.data?.customerEmail || order.customerEmail || "",
+                        );
+                        setSendLinkConfirm(false);
+                        setSendLinkOpen(true);
+                        void paymentLinkPreview.refetch();
+                      }}
+                    >
+                      <Mail className="mr-2 h-4 w-4" />
+                      Enviar por correo
+                    </Button>
+                    {unpaid ? (
+                      <Button className="w-full rounded-none" onClick={openPayDialog}>
+                        Registrar pago
+                      </Button>
+                    ) : null}
+                  </div>
                 </Section>
 
                 <Section title="Resumen" className="border border-border bg-background px-4 py-4">
@@ -815,6 +990,114 @@ export default function AdminOrderDetail() {
                   <Button className="rounded-none" disabled={updateOrder.isPending} onClick={() => void saveNotes()}>
                     {updateOrder.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Guardar notas
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <Dialog open={sendLinkOpen} onOpenChange={setSendLinkOpen}>
+              <DialogContent className="rounded-none sm:max-w-lg">
+                <DialogHeader>
+                  <DialogTitle>Enviar enlace de pago</DialogTitle>
+                  <DialogDescription>
+                    Pedido #{paymentLinkPreview.data?.orderNumber || order.orderNumber} ·{" "}
+                    {formatPriceMx(paymentLinkPreview.data?.total ?? order.total)} · PayPal Live
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3">
+                  {paymentLinkPreview.data && !paymentLinkPreview.data.allowSend ? (
+                    <p className="border border-border bg-secondary/40 px-3 py-2 text-sm">
+                      {paymentLinkPreview.data.code === "requires_reconciliation"
+                        ? "Requiere conciliación."
+                        : paymentLinkPreview.data.code === "live_not_ready"
+                          ? paymentLinkPreview.data.productionBlockReason ||
+                            "PayPal Live no está listo."
+                          : paymentLinkPreview.data.message}
+                    </p>
+                  ) : null}
+                  <div>
+                    <Label htmlFor="payment-link-recipient">Destinatario</Label>
+                    <Input
+                      id="payment-link-recipient"
+                      type="email"
+                      className="mt-1 rounded-none"
+                      value={sendLinkRecipient}
+                      onChange={(e) => setSendLinkRecipient(e.target.value)}
+                    />
+                  </div>
+                  {paymentLinkPreview.data?.preview ? (
+                    <div>
+                      <Label>Vista previa</Label>
+                      <iframe
+                        title="Vista previa del correo"
+                        className="mt-1 h-56 w-full border border-border bg-background"
+                        sandbox=""
+                        srcDoc={paymentLinkPreview.data.preview.html}
+                      />
+                    </div>
+                  ) : null}
+                  {paymentLinkPreview.data?.history?.length ? (
+                    <div className="text-xs text-muted-foreground">
+                      <p className="mb-1 font-medium text-foreground">Envíos anteriores</p>
+                      {paymentLinkPreview.data.history.slice(0, 5).map((item) => (
+                        <p key={item.tokenId}>
+                          {formatOrderDateTime(item.createdAt)} · {item.recipientEmail || "—"} ·{" "}
+                          {item.result === "sent" ? "enviado" : "falló"}
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={sendLinkConfirm}
+                      onChange={(e) => setSendLinkConfirm(e.target.checked)}
+                    />
+                    Confirmo el envío de este correo al destinatario.
+                  </label>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" className="rounded-none" onClick={() => setSendLinkOpen(false)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    className="rounded-none"
+                    disabled={
+                      sendLinkPending ||
+                      !sendLinkConfirm ||
+                      !paymentLinkPreview.data?.allowSend
+                    }
+                    onClick={async () => {
+                      try {
+                        setSendLinkPending(true);
+                        await customFetch(`/api/admin/orders/${order.id}/payment-link/send`, {
+                          method: "POST",
+                          body: JSON.stringify({ recipient: sendLinkRecipient }),
+                        });
+                        toast({ title: "Enlace de pago enviado" });
+                        setSendLinkOpen(false);
+                        refresh();
+                      } catch (error) {
+                        const data = (error as { data?: { code?: string; error?: string } }).data;
+                        toast({
+                          title:
+                            data?.code === "REQUIRES_RECONCILIATION"
+                              ? "Requiere conciliación"
+                              : data?.code === "LIVE_NOT_READY"
+                                ? "PayPal Live no está listo"
+                                : data?.code === "PAID"
+                                  ? "Este pedido ya está pagado"
+                                  : "No se pudo enviar el enlace",
+                          description: sanitizeErrorCopy(error, "Inténtalo de nuevo."),
+                          variant: "destructive",
+                        });
+                      } finally {
+                        setSendLinkPending(false);
+                      }
+                    }}
+                  >
+                    {sendLinkPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                    Enviar correo
                   </Button>
                 </DialogFooter>
               </DialogContent>

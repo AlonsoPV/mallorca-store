@@ -32,6 +32,7 @@ import {
 import { buildBranchPreviewItems } from "../lib/branch-preview";
 import { getRequestUser, requireAuth } from "../middlewares/auth";
 import { rateLimit } from "../lib/rate-limit";
+import { publicValidationError } from "../lib/public-validation-error";
 import { secretsMatch } from "../lib/secure-compare";
 import { findUserByIdentifier } from "../lib/admin-users";
 import { verifyPassword } from "../lib/password";
@@ -64,17 +65,22 @@ import { loadReservedByBranchProductIds, sellableUnits } from "../lib/reserved-s
 import {
   applyGatewayWebhook,
   gatewayCodeFromPath,
-  gatewayCredentialsReady,
-  loadGatewayCredentials,
+  loadExecutableGatewayCredentials,
   PaymentGatewayError,
   reconcileGatewayPayment,
   resolveAvailableMethods,
+  resolveConfiguredPublicOrigin,
   startGatewayCheckout,
+  inspectPublicPaymentLink,
+  startPaymentLinkCheckout,
+  syncPaymentLink,
+  type GatewayCredentials,
   type StorefrontPaymentMethod,
 } from "../lib/payments";
 
 const router: IRouter = Router();
 const id = () => crypto.randomUUID();
+const newCartAccessToken = () => crypto.randomBytes(24).toString("hex");
 
 /** Converted/abandoned carts must look gone so older storefronts recover via "Cart not found". */
 function sendCartGone(
@@ -82,6 +88,46 @@ function sendCartGone(
   code: "CART_NOT_FOUND" | "CART_ALREADY_CONVERTED",
 ) {
   res.status(404).json({ error: "Cart not found", code });
+}
+
+function readCartAccessToken(req: Request): string | undefined {
+  const header = req.get("x-cart-token")?.trim();
+  if (header) return header;
+  const bodyToken =
+    req.body && typeof req.body === "object" && typeof (req.body as { accessToken?: unknown }).accessToken === "string"
+      ? String((req.body as { accessToken: string }).accessToken).trim()
+      : "";
+  return bodyToken || undefined;
+}
+
+async function requireCartAccess(
+  req: Request,
+  res: Response,
+  cartId: string,
+): Promise<{ id: string; branchId: number; status: string; accessToken: string | null } | null> {
+  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId)).limit(1);
+  if (!cart) {
+    sendCartGone(res, "CART_NOT_FOUND");
+    return null;
+  }
+  if (cart.status !== "active") {
+    sendCartGone(res, "CART_ALREADY_CONVERTED");
+    return null;
+  }
+  const presented = readCartAccessToken(req);
+  if (!cart.accessToken) {
+    const token = newCartAccessToken();
+    await db
+      .update(cartsTable)
+      .set({ accessToken: token, updatedAt: new Date() })
+      .where(eq(cartsTable.id, cart.id));
+    cart.accessToken = token;
+  }
+  if (!secretsMatch(cart.accessToken, presented)) {
+    res.status(404).json({ error: "Cart not found", code: "CART_NOT_FOUND" });
+    return null;
+  }
+  return cart;
 }
 
 export { applyInventoryAlert };
@@ -137,24 +183,64 @@ async function cartView(cartId: string): Promise<CartShape | undefined> {
 
 router.post("/cart/session", async (req, res): Promise<void> => {
   await releaseExpiredReservations();
-  const parsed = CreateCartSessionBody.safeParse(req.body); if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const parsed = CreateCartSessionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: publicValidationError("Datos de carrito inválidos", parsed.error.message) });
+    return;
+  }
   const user = await getRequestUser(req);
-  let cart = parsed.data.cartId ? (await db.select().from(cartsTable).where(eq(cartsTable.id, parsed.data.cartId)))[0] : undefined;
-  if (cart && cart.branchId !== parsed.data.branchId) { res.status(409).json({ error: "Cart branch mismatch" }); return; }
+  const presentedToken = readCartAccessToken(req);
+  let cart = parsed.data.cartId
+    ? (await db.select().from(cartsTable).where(eq(cartsTable.id, parsed.data.cartId)))[0]
+    : undefined;
+  if (cart && cart.branchId !== parsed.data.branchId) {
+    res.status(409).json({ error: "Cart branch mismatch" });
+    return;
+  }
   if (cart && cart.status !== "active") cart = undefined;
-  if (!cart) [cart] = await db.insert(cartsTable).values({ id: id(), branchId: parsed.data.branchId, userId: user?.id }).returning();
-  const view = await cartView(cart.id); res.json(CreateCartSessionResponse.parse(view));
+  if (cart?.accessToken && !secretsMatch(cart.accessToken, presentedToken)) {
+    // Stolen/guessed cart id without secret → start a fresh cart for this branch.
+    cart = undefined;
+  }
+  if (!cart) {
+    const accessToken = newCartAccessToken();
+    [cart] = await db
+      .insert(cartsTable)
+      .values({
+        id: id(),
+        branchId: parsed.data.branchId,
+        userId: user?.id,
+        accessToken,
+      })
+      .returning();
+  } else if (!cart.accessToken) {
+    const accessToken = newCartAccessToken();
+    const [updated] = await db
+      .update(cartsTable)
+      .set({ accessToken, updatedAt: new Date() })
+      .where(eq(cartsTable.id, cart.id))
+      .returning();
+    cart = updated ?? { ...cart, accessToken };
+  }
+  const view = await cartView(cart.id);
+  const parsedView = CreateCartSessionResponse.parse(view);
+  res.json({ ...parsedView, accessToken: cart.accessToken });
 });
 
 router.get("/cart/:id", async (req, res): Promise<void> => {
-  const p = GetCartParams.safeParse(req.params); if (!p.success) { res.status(400).json({ error: p.error.message }); return; }
-  const [existing] = await db.select({ status: cartsTable.status }).from(cartsTable).where(eq(cartsTable.id, p.data.id));
-  if (!existing) { sendCartGone(res, "CART_NOT_FOUND"); return; }
-  if (existing.status !== "active") {
-    sendCartGone(res, "CART_ALREADY_CONVERTED");
+  const p = GetCartParams.safeParse(req.params);
+  if (!p.success) {
+    res.status(400).json({ error: publicValidationError("Carrito inválido", p.error.message) });
     return;
   }
-  const view = await cartView(p.data.id); if (!view) { res.status(404).json({ error: "Cart not found" }); return; } res.json(GetCartResponse.parse(view));
+  const cart = await requireCartAccess(req, res, p.data.id);
+  if (!cart) return;
+  const view = await cartView(cart.id);
+  if (!view) {
+    res.status(404).json({ error: "Cart not found" });
+    return;
+  }
+  res.json(GetCartResponse.parse(view));
 });
 
 router.post("/cart/:id/branch-preview", async (req, res): Promise<void> => {
@@ -164,9 +250,9 @@ router.post("/cart/:id/branch-preview", async (req, res): Promise<void> => {
 
   const [targetBranch] = await db.select().from(branchesTable)
     .where(and(eq(branchesTable.id, b.data.branchId), eq(branchesTable.active, true)));
-  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, p.data.id));
-  if (!targetBranch || !cart) { res.status(404).json({ error: "Cart or branch not found" }); return; }
-  if (cart.status !== "active") { sendCartGone(res, "CART_ALREADY_CONVERTED"); return; }
+  const cart = await requireCartAccess(req, res, p.data.id);
+  if (!cart) return;
+  if (!targetBranch) { res.status(404).json({ error: "Cart or branch not found" }); return; }
 
   const rows = await db.select({
     item: cartItemsTable,
@@ -218,9 +304,10 @@ router.post("/cart/:id/items", async (req, res): Promise<void> => {
   await releaseExpiredReservations();
   const p = AddCartItemParams.safeParse(req.params), b = AddCartItemBody.safeParse(req.body);
   if (!p.success || !b.success) { res.status(400).json({ error: "Invalid cart item" }); return; }
+  const accessed = await requireCartAccess(req, res, p.data.id);
+  if (!accessed) return;
   const [cart] = await db.select({ cart: cartsTable, branch: branchesTable }).from(cartsTable).innerJoin(branchesTable, eq(cartsTable.branchId, branchesTable.id)).where(eq(cartsTable.id, p.data.id));
   if (!cart) { sendCartGone(res, "CART_NOT_FOUND"); return; }
-  if (cart.cart.status !== "active") { sendCartGone(res, "CART_ALREADY_CONVERTED"); return; }
   const [product] = await db.select({ product: productsTable, bp: branchProductsTable }).from(branchProductsTable)
     .innerJoin(productsTable, eq(branchProductsTable.productId, productsTable.id))
     .where(and(eq(branchProductsTable.branchId, cart.cart.branchId), eq(productsTable.id, b.data.productId)));
@@ -249,6 +336,7 @@ router.patch("/cart/:id/items/:itemId", async (req, res): Promise<void> => {
   await releaseExpiredReservations();
   const p = UpdateCartItemParams.safeParse(req.params), b = UpdateCartItemBody.safeParse(req.body);
   if (!p.success || !b.success) { res.status(400).json({ error: "Invalid item" }); return; }
+  if (!(await requireCartAccess(req, res, p.data.id))) return;
   const [row] = await db.select({ item: cartItemsTable, bp: branchProductsTable }).from(cartItemsTable)
     .innerJoin(cartsTable, eq(cartItemsTable.cartId, cartsTable.id))
     .innerJoin(branchProductsTable, and(eq(branchProductsTable.branchId, cartsTable.branchId), eq(branchProductsTable.productId, cartItemsTable.productId)))
@@ -261,13 +349,22 @@ router.patch("/cart/:id/items/:itemId", async (req, res): Promise<void> => {
   res.json(UpdateCartItemResponse.parse(await cartView(p.data.id)));
 });
 router.delete("/cart/:id/items/:itemId", async (req, res): Promise<void> => {
-  const p = DeleteCartItemParams.safeParse(req.params); if (!p.success) { res.status(400).json({ error: p.error.message }); return; }
+  const p = DeleteCartItemParams.safeParse(req.params);
+  if (!p.success) {
+    res.status(400).json({ error: publicValidationError("Ítem inválido", p.error.message) });
+    return;
+  }
+  if (!(await requireCartAccess(req, res, p.data.id))) return;
   await db.delete(cartItemsTable).where(and(eq(cartItemsTable.id, p.data.itemId), eq(cartItemsTable.cartId, p.data.id)));
   res.json(DeleteCartItemResponse.parse(await cartView(p.data.id)));
 });
 
 router.post("/fulfillment/delivery-validation", async (req, res): Promise<void> => {
-  const p = ValidateDeliveryBody.safeParse(req.body); if (!p.success) { res.status(400).json({ error: p.error.message }); return; }
+  const p = ValidateDeliveryBody.safeParse(req.body);
+  if (!p.success) {
+    res.status(400).json({ error: publicValidationError("Datos de entrega inválidos", p.error.message) });
+    return;
+  }
   const [b] = await db.select().from(branchesTable).where(eq(branchesTable.id, p.data.branchId));
   const result = validateDeliveryCoverage({
     branch: b,
@@ -280,10 +377,19 @@ router.post("/fulfillment/delivery-validation", async (req, res): Promise<void> 
 
 router.get("/fulfillment/slots", async (req, res): Promise<void> => {
   await releaseExpiredReservations();
-  const p = ListFulfillmentSlotsQueryParams.safeParse(req.query); if (!p.success) { res.status(400).json({ error: p.error.message }); return; }
+  const p = ListFulfillmentSlotsQueryParams.safeParse(req.query);
+  if (!p.success) {
+    res.status(400).json({ error: publicValidationError("Parámetros de horario inválidos", p.error.message) });
+    return;
+  }
   const [b] = await db.select().from(branchesTable).where(eq(branchesTable.id, p.data.branchId)); if (!b) { res.status(404).json({ error: "Branch not found" }); return; }
   if ((p.data.method === "pickup" && !b.pickupAvailable) || (p.data.method === "delivery" && !b.deliveryAvailable)) { res.json([]); return; }
-  const cart = p.data.cartId ? await cartView(p.data.cartId) : undefined;
+  let cart: Awaited<ReturnType<typeof cartView>> | undefined;
+  if (p.data.cartId) {
+    const owned = await requireCartAccess(req, res, p.data.cartId);
+    if (!owned) return;
+    cart = await cartView(owned.id);
+  }
   if (cart && cart.branch.id !== b.id) { res.status(409).json({ error: "Cart branch mismatch" }); return; }
   const schedule = fulfillmentSchedule(b, p.data.date, p.data.method, cart?.maxLeadTimeMinutes ?? 0);
   if (!schedule) { res.json([]); return; }
@@ -302,9 +408,14 @@ router.get("/fulfillment/slots", async (req, res): Promise<void> => {
 router.post("/fulfillment/preview", async (req, res): Promise<void> => {
   await releaseExpiredReservations();
   const body = PreviewFulfillmentBody.safeParse(req.body);
-  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+  if (!body.success) {
+    res.status(400).json({ error: publicValidationError("Datos de fulfillment inválidos", body.error.message) });
+    return;
+  }
 
-  const cart = await cartView(body.data.cartId);
+  const owned = await requireCartAccess(req, res, body.data.cartId);
+  if (!owned) return;
+  const cart = await cartView(owned.id);
   if (!cart || !cart.items.length) { res.status(409).json({ error: "Cart is empty" }); return; }
 
   const [branch] = await db.select().from(branchesTable).where(eq(branchesTable.id, cart.branch.id));
@@ -491,7 +602,10 @@ function storefrontOrderInput(
 
 router.get("/checkout/payment-methods", async (req, res): Promise<void> => {
   const q = ListCheckoutPaymentMethodsQueryParams.safeParse(req.query);
-  if (!q.success) { res.status(400).json({ error: q.error.message }); return; }
+  if (!q.success) {
+    res.status(400).json({ error: publicValidationError("Parámetros de pago inválidos", q.error.message) });
+    return;
+  }
   const methods = await resolveAvailableMethods({
     branchId: q.data.branchId,
     fulfillmentMethod: q.data.fulfillmentMethod,
@@ -502,10 +616,13 @@ router.get("/checkout/payment-methods", async (req, res): Promise<void> => {
 
 router.post("/orders/preview", async (req, res): Promise<void> => {
   const b = CreateOrderBody.safeParse(req.body);
-  if (!b.success) { res.status(400).json({ error: b.error.message }); return; }
+  if (!b.success) {
+    res.status(400).json({ error: publicValidationError("Datos de pedido inválidos", b.error.message) });
+    return;
+  }
   const requestUser = await getRequestUser(req);
-  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, b.data.cartId));
-  if (!cart) { res.status(409).json({ error: "Cart is empty" }); return; }
+  const cart = await requireCartAccess(req, res, b.data.cartId);
+  if (!cart) return;
   try {
     const result = await createOrder({
       ...storefrontOrderInput(cart, b.data, requestUser?.id),
@@ -528,12 +645,15 @@ router.post("/orders/preview", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/orders", async (req, res): Promise<void> => {
+router.post(
+  "/orders",
+  rateLimit({ name: "storefront-orders", windowMs: 60_000, max: 20 }),
+  async (req, res): Promise<void> => {
   const b = CreateOrderBody.safeParse(req.body);
-  if (!b.success) { res.status(400).json({ error: b.error.message }); return; }
+  if (!b.success) { res.status(400).json({ error: "Datos de pedido inválidos" }); return; }
   const requestUser = await getRequestUser(req);
-  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, b.data.cartId));
-  if (!cart) { res.status(409).json({ error: "Cart is empty" }); return; }
+  const cart = await requireCartAccess(req, res, b.data.cartId);
+  if (!cart) return;
   try {
     const result = await createOrder(storefrontOrderInput(cart, b.data, requestUser?.id));
     if (!result.order) { res.status(500).json({ error: "No se pudo crear el pedido", code: "ORDER_CREATE_FAILED" }); return; }
@@ -565,31 +685,62 @@ router.post("/orders", async (req, res): Promise<void> => {
   }
 });
 
-function publicBase(req: { protocol: string; get(name: string): string | undefined }, envName: string): string {
-  const configured = (
-    process.env[envName] ||
-    process.env.APP_BASE_URL ||
-    (envName === "STOREFRONT_PUBLIC_URL" ? process.env.PUBLIC_APP_URL : "")
-  )?.replace(/\/$/, "");
-  const host = req.get("host") ?? "";
-  const forwarded = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = forwarded || req.protocol || "https";
-  const fallback = `${protocol}://${host}`;
-  const raw = configured || fallback;
-  try {
-    const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
-    if (url.hostname.endsWith(".replit.app") || url.hostname.endsWith(".replit.dev")) {
-      url.protocol = "https:";
-    }
-    return url.origin;
-  } catch {
-    return raw.replace(/\/$/, "");
-  }
+function publicBase(req: { protocol: string; get(name: string): string | undefined }, envName: "STOREFRONT_PUBLIC_URL" | "PUBLIC_APP_URL"): string {
+  return resolveConfiguredPublicOrigin(envName, process.env, {
+    protocol: req.protocol,
+    host: req.get("host"),
+  });
 }
+
+function sendPayTokenError(res: Response, error: unknown): boolean {
+  if (error instanceof PaymentGatewayError) {
+    res.status(error.status).json({ error: error.message, code: error.code });
+    return true;
+  }
+  return false;
+}
+
+router.get("/pay/:token", rateLimit({ name: "payment-link-get", windowMs: 60_000, max: 30 }), async (req, res): Promise<void> => {
+  const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  try {
+    res.json(await inspectPublicPaymentLink(token ?? ""));
+  } catch (error) {
+    if (sendPayTokenError(res, error)) return;
+    throw error;
+  }
+});
+
+router.post("/pay/:token/checkout", rateLimit({ name: "payment-link-checkout", windowMs: 60_000, max: 12 }), async (req, res): Promise<void> => {
+  const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  try {
+    const session = await startPaymentLinkCheckout({
+      rawToken: token ?? "",
+      storefrontBase: publicBase(req, "STOREFRONT_PUBLIC_URL"),
+      apiBase: publicBase(req, "PUBLIC_APP_URL"),
+    });
+    res.json(session);
+  } catch (error) {
+    if (sendPayTokenError(res, error)) return;
+    throw error;
+  }
+});
+
+router.post("/pay/:token/sync", rateLimit({ name: "payment-link-sync", windowMs: 60_000, max: 20 }), async (req, res): Promise<void> => {
+  const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  try {
+    res.json(await syncPaymentLink({ rawToken: token ?? "" }));
+  } catch (error) {
+    if (sendPayTokenError(res, error)) return;
+    throw error;
+  }
+});
 
 router.post("/orders/:id/payment", async (req, res): Promise<void> => {
   const body = StartOrderPaymentBody.safeParse(req.body ?? {});
-  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+  if (!body.success) {
+    res.status(400).json({ error: publicValidationError("Datos de pago inválidos", body.error.message) });
+    return;
+  }
   const orderId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const order = await findOrderWithItems(orderId);
   const user = await getRequestUser(req);
@@ -607,12 +758,8 @@ router.post("/orders/:id/payment", async (req, res): Promise<void> => {
     res.status(400).json({ error: "This order does not use an online payment provider", code: "PAYMENT_METHOD_NOT_ONLINE" });
     return;
   }
-  const credentials = await loadGatewayCredentials(provider);
-  if (!credentials || !gatewayCredentialsReady(credentials)) {
-    res.status(503).json(StartOrderPaymentResponse.parse({ error: "Payment provider is not configured", code: "PAYMENT_PROVIDER_NOT_CONFIGURED" }));
-    return;
-  }
   try {
+    const credentials = await loadExecutableGatewayCredentials(provider);
     const session = await startGatewayCheckout({
       orderId: order.id,
       storefrontBase: publicBase(req, "STOREFRONT_PUBLIC_URL"),
@@ -671,11 +818,7 @@ async function sendPaymentSync(req: Request, res: Response, guestToken?: string)
       res.status(400).json({ error: "This order does not use an online payment provider", code: "PAYMENT_METHOD_NOT_ONLINE" });
       return;
     }
-    const credentials = await loadGatewayCredentials(provider);
-    if (!credentials || !gatewayCredentialsReady(credentials)) {
-      res.status(503).json({ error: "Payment provider is not configured", code: "PAYMENT_PROVIDER_NOT_CONFIGURED" });
-      return;
-    }
+    const credentials = await loadExecutableGatewayCredentials(provider);
     const result = await reconcileGatewayPayment({
       orderId: order.id,
       credentials,
@@ -719,10 +862,15 @@ router.post(
   const raw = Array.isArray(req.params.provider) ? req.params.provider[0] : req.params.provider;
   const provider = gatewayCodeFromPath(raw ?? "");
   if (!provider) { res.status(404).json({ error: "Unknown provider" }); return; }
-  const credentials = await loadGatewayCredentials(provider);
-  if (!credentials || !gatewayCredentialsReady(credentials)) {
-    res.status(503).json({ error: "Payment provider is not configured", code: "PAYMENT_PROVIDER_NOT_CONFIGURED" });
-    return;
+  let credentials: GatewayCredentials;
+  try {
+    credentials = await loadExecutableGatewayCredentials(provider);
+  } catch (error) {
+    if (error instanceof PaymentGatewayError) {
+      res.status(error.status).json({ error: error.message, code: error.code });
+      return;
+    }
+    throw error;
   }
   const headers = Object.fromEntries(
     Object.entries(req.headers).map(([key, value]) => [key.toLowerCase(), headerValue(value)]),
@@ -783,6 +931,7 @@ async function sendOrder(req: any, res: any, guest = false, mode: "details" | "r
       .select({
         providerCheckoutId: orderPaymentsTable.providerCheckoutId,
         providerPaymentId: orderPaymentsTable.providerPaymentId,
+        environment: orderPaymentsTable.environment,
       })
       .from(orderPaymentsTable)
       .where(eq(orderPaymentsTable.orderId, order.id))

@@ -24,8 +24,7 @@ channel = "stable-25_05"
 
 [userenv]
 
-[userenv.shared]
-INITIAL_ADMIN_EMAIL = "alpeva96@gmail.com"
+# Set INITIAL_ADMIN_EMAIL in Replit Secrets (not in tracked config).
 
 [userenv.production]
 PUBLIC_APP_URL = "https://pasteleria-mallorca.mx"

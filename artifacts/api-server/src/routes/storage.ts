@@ -23,6 +23,7 @@ const PUBLIC_IMAGE_CONTENT_TYPES = new Set([
   'image/gif',
   'image/avif',
 ]);
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const INACTIVE_IMAGE_VIEW_ROLES = new Set([
   'staff',
   'branch_manager',
@@ -219,6 +220,15 @@ router.post(
 
     try {
       const { name, size, contentType } = parsed.data;
+      const cleanType = String(contentType || "").trim().toLowerCase();
+      if (!PUBLIC_IMAGE_CONTENT_TYPES.has(cleanType)) {
+        res.status(400).json({ error: "Tipo de archivo no permitido" });
+        return;
+      }
+      if (!Number.isFinite(size) || size < 1 || size > MAX_UPLOAD_BYTES) {
+        res.status(400).json({ error: "Tamaño de archivo no permitido" });
+        return;
+      }
 
       const uploadURL = await objectStorageService.getObjectEntityUploadURL();
       const objectPath =
@@ -228,7 +238,7 @@ router.post(
         RequestUploadUrlResponse.parse({
           uploadURL,
           objectPath,
-          metadata: { name, size, contentType },
+          metadata: { name, size, contentType: cleanType },
         }),
       );
     } catch (error) {

@@ -920,6 +920,21 @@ paths:
             schema: { $ref: "#/components/schemas/PaymentProviderSettingsInput" }
       responses:
         "200": { description: Provider settings, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentProviderSettings" } } } }
+    delete:
+      operationId: clearAdminPaymentProvider
+      tags: [admin]
+      parameters: [{ name: provider, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Provider settings after clearing legacy DB record, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentProviderSettings" } } } }
+        "404": { description: Unknown provider, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/payment-providers/{provider}/verify:
+    post:
+      operationId: verifyAdminPaymentProvider
+      tags: [admin]
+      parameters: [{ name: provider, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Non-financial credential verification result, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentProviderVerification" } } } }
+        "404": { description: Unknown provider, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
   /admin/branches:
     get:
       operationId: listAdminBranches
@@ -1260,13 +1275,85 @@ paths:
       responses:
         "200": { description: Order, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
   /admin/orders/{id}/payment-link:
+    get:
+      operationId: getAdminOrderPaymentLink
+      tags: [admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Payment link preview and eligibility, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentLinkPreview" } } } }
+        "404": { description: Order not found }
     post:
       operationId: createAdminOrderPaymentLink
       tags: [admin]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
-        "200": { description: Payment link, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentLinkResponse" } } } }
-        "503": { description: Provider missing, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentStart" } } } }
+        "409": { description: Legacy generate disabled; use copy or send, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "503": { description: Public URL invalid, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  /admin/orders/{id}/payment-link/copy:
+    post:
+      operationId: copyAdminOrderPaymentLink
+      tags: [admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Active recovery URL for clipboard, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentLinkCopyResponse" } } } }
+        "409": { description: Not eligible }
+        "503": { description: Live or secrets not ready }
+  /admin/orders/{id}/payment-link/send:
+    post:
+      operationId: sendAdminOrderPaymentLink
+      tags: [admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipient: { type: string }
+      responses:
+        "200": { description: Payment link email queued, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentLinkSendResponse" } } } }
+        "409": { description: Not eligible }
+        "503": { description: Live or mailbox not ready }
+  /admin/payment-notification-settings:
+    get:
+      operationId: getAdminPaymentNotificationSettings
+      tags: [admin]
+      responses:
+        "200": { description: Auto-invite settings, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentNotificationSettings" } } } }
+    patch:
+      operationId: updateAdminPaymentNotificationSettings
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentNotificationSettingsUpdate" }
+      responses:
+        "200": { description: Updated settings, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentNotificationSettings" } } } }
+  /pay/{token}:
+    get:
+      operationId: getPaymentLink
+      tags: [storefront]
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Recovery page payload }
+        "404": { description: Invalid token }
+  /pay/{token}/checkout:
+    post:
+      operationId: startPaymentLinkCheckout
+      tags: [storefront]
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: PayPal redirect }
+        "409": { description: Token used, paid, or blocked }
+  /pay/{token}/sync:
+    post:
+      operationId: syncPaymentLink
+      tags: [storefront]
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Payment status }
   /admin/orders/{id}/duplicate:
     post:
       operationId: duplicateAdminOrder
@@ -2540,7 +2627,30 @@ components:
         accessTokenConfigured: { type: boolean }
         webhookSecretConfigured: { type: boolean }
         credentialSource: { type: string, enum: [none, replit_secrets, admin, mixed] }
+        effectiveSource: { type: string, enum: [none, replit_secrets, admin] }
+        environment: { type: string, enum: [sandbox, live, conflict] }
+        environmentExplicit: { type: boolean }
+        conflict: { type: ["string", "null"] }
+        legacyDbSettingsIgnored: { type: boolean }
+        legacyDbSandbox: { type: ["boolean", "null"] }
+        oauthStatus: { type: string, enum: [untested, verified, mismatch] }
+        productionLiveReady: { type: boolean }
+        productionBlockReason: { type: ["string", "null"] }
       required: [provider, sandbox, sandboxLocked, configured, accessTokenConfigured, webhookSecretConfigured]
+    PaymentProviderVerification:
+      type: object
+      properties:
+        ok: { type: boolean }
+        provider: { type: string }
+        environment: { type: string, enum: [sandbox, live, conflict] }
+        host: { type: string }
+        oauthStatus: { type: string, enum: [untested, verified, mismatch, error] }
+        webhookIdConfigured: { type: boolean }
+        productionLiveReady: { type: boolean }
+        productionBlockReason: { type: ["string", "null"] }
+        errorCode: { type: ["string", "null"] }
+        message: { type: string }
+      required: [ok, provider, environment, host, oauthStatus, webhookIdConfigured, productionLiveReady, message]
     PaymentProviderSettingsInput:
       type: object
       properties:
@@ -2654,10 +2764,68 @@ components:
       required: [paymentMethod]
     PaymentLinkResponse:
       type: object
+      description: Legacy response shape; POST /payment-link now returns 409.
       properties:
         url: { type: string }
         orderId: { type: string }
       required: [url, orderId]
+    PaymentLinkPreview:
+      type: object
+      properties:
+        allowSend: { type: boolean }
+        allowCopy: { type: boolean }
+        code: { type: string }
+        message: { type: string }
+        productionLiveReady: { type: boolean }
+        productionBlockReason: { type: ["string", "null"] }
+        provider: { type: string, enum: [PAYPAL] }
+        orderId: { type: string }
+        orderNumber: { type: string }
+        total: { type: number }
+        pendingAmount: { type: number }
+        paymentMethod: { type: ["string", "null"] }
+        paymentStatus: { type: string }
+        lastUpdatedAt: { type: ["string", "null"], format: date-time }
+        reconciliation: { type: ["string", "null"] }
+        sandboxHistorical: { type: boolean }
+        activeLinkExpiresAt: { type: ["string", "null"], format: date-time }
+        customerEmail: { type: string }
+        lastNotification:
+          type: ["object", "null"]
+          properties:
+            at: { type: string, format: date-time }
+            status: { type: string }
+            recipient: { type: ["string", "null"] }
+            type: { type: string }
+      required: [allowSend, allowCopy, code, orderId, orderNumber, total, pendingAmount, paymentStatus, sandboxHistorical]
+    PaymentLinkCopyResponse:
+      type: object
+      properties:
+        url: { type: string }
+        expiresAt: { type: string, format: date-time }
+        tokenId: { type: integer }
+        reused: { type: boolean }
+      required: [url, expiresAt, tokenId, reused]
+    PaymentLinkSendResponse:
+      type: object
+      properties:
+        orderId: { type: string }
+        tokenId: { type: integer }
+        recipient: { type: string }
+        expiresAt: { type: string, format: date-time }
+      required: [orderId, tokenId, recipient, expiresAt]
+    PaymentNotificationSettings:
+      type: object
+      properties:
+        autoInviteEnabled: { type: boolean }
+        autoInviteDelaySeconds: { type: integer }
+        updatedAt: { type: ["string", "null"], format: date-time }
+      required: [autoInviteEnabled, autoInviteDelaySeconds]
+    PaymentNotificationSettingsUpdate:
+      type: object
+      properties:
+        autoInviteEnabled: { type: boolean }
+        autoInviteDelaySeconds: { type: integer }
     AdminOrderDuplicatePrefill:
       type: object
       properties:
@@ -2761,6 +2929,8 @@ components:
         providerPaymentId: { type: ["string", "null"] }
         paymentNote: { type: ["string", "null"] }
         paymentLinkUrl: { type: ["string", "null"] }
+        paymentEnvironment: { type: ["string", "null"], enum: [sandbox, live, null] }
+        paymentLinkIsSandbox: { type: boolean }
         amountPaid: { type: number }
         paidAt: { type: ["string", "null"], format: date-time }
         paidByUserId: { type: ["string", "null"] }

@@ -4,7 +4,13 @@ import { describe, it } from "node:test";
 import { amountsMatch, defaultGatewayHttp, providerErrorSummary } from "./http.ts";
 import { createMercadoPagoGateway, verifyMercadoPagoSignature } from "./mercado-pago.ts";
 import { decideGatewayOutcome, shouldReuseCheckoutSession } from "./outcome.ts";
-import { clearPayPalTokenCache, createPayPalGateway, payPalApiBase } from "./paypal.ts";
+import {
+  clearPayPalTokenCache,
+  createPayPalGateway,
+  getPayPalOAuthStatus,
+  payPalApiBase,
+  verifyPayPalCredentials,
+} from "./paypal.ts";
 import type { GatewayCredentials, GatewayHttp } from "./types.ts";
 import { PaymentGatewayError } from "./types.ts";
 
@@ -106,31 +112,54 @@ describe("gateway money and outcome", () => {
     );
   });
 
-  it("requires an amount and currency before marking an approved payment paid", () => {
-    const base = {
-      provider: "PAYPAL" as const,
-      checkoutId: "ORDER9",
-      providerPaymentId: "CAP9",
-      status: "approved" as const,
-      externalReference: "order-9",
-      rawStatus: "COMPLETED",
-    };
+  it("refuses an approved PayPal capture missing amount or currency", () => {
+    const missingAmount = decideGatewayOutcome({
+      orderTotal: 250,
+      paymentStatus: "processing",
+      payment: {
+        provider: "PAYPAL",
+        checkoutId: "ORDER9",
+        providerPaymentId: "CAP9",
+        status: "approved",
+        amount: null,
+        currency: "MXN",
+        externalReference: "order-9",
+        rawStatus: "COMPLETED",
+      },
+    });
+    assert.deepEqual(missingAmount, { action: "ignore", reason: "missing_amount" });
+
     const missingCurrency = decideGatewayOutcome({
       orderTotal: 250,
       paymentStatus: "processing",
       payment: {
-        ...base,
+        provider: "PAYPAL",
+        checkoutId: "ORDER9",
+        providerPaymentId: "CAP9",
+        status: "approved",
         amount: 250,
         currency: null,
+        externalReference: "order-9",
+        rawStatus: "COMPLETED",
       },
     });
-    const missingAmount = decideGatewayOutcome({
+    assert.deepEqual(missingCurrency, { action: "ignore", reason: "missing_currency" });
+
+    const foreignCurrency = decideGatewayOutcome({
       orderTotal: 250,
       paymentStatus: "processing",
-      payment: { ...base, amount: null, currency: "MXN" },
+      payment: {
+        provider: "PAYPAL",
+        checkoutId: "ORDER9",
+        providerPaymentId: "CAP9",
+        status: "approved",
+        amount: 250,
+        currency: "USD",
+        externalReference: "order-9",
+        rawStatus: "COMPLETED",
+      },
     });
-    assert.deepEqual(missingCurrency, { action: "ignore", reason: "currency" });
-    assert.deepEqual(missingAmount, { action: "ignore", reason: "amount" });
+    assert.deepEqual(foreignCurrency, { action: "ignore", reason: "currency" });
   });
 
   it("maps rejected, cancelled, pending and refunded outcomes", () => {
@@ -539,7 +568,7 @@ describe("PayPal gateway", () => {
         "paypal-transmission-id": "txn-1",
         "paypal-transmission-time": "2026-12-04T12:00:00Z",
         "paypal-transmission-sig": "sig",
-        "paypal-cert-url": "https://api.paypal.com/v1/notifications/certs/CERT-123",
+        "paypal-cert-url": "https://api.sandbox.paypal.com/v1/notifications/certs/CERT-123",
         "paypal-auth-algo": "SHA256withRSA",
       },
       query: {},
@@ -667,6 +696,53 @@ describe("PayPal gateway", () => {
     else process.env.PAYMENT_ENVIRONMENT = previous;
   });
 
+  it("blocks sandbox PayPal approve URLs while Live is active", async () => {
+    clearPayPalTokenCache();
+    const previous = process.env.PAYMENT_ENVIRONMENT;
+    process.env.PAYMENT_ENVIRONMENT = "live";
+    const gateway = createPayPalGateway(async (request) => {
+      if (request.url.endsWith("/v1/oauth2/token")) {
+        return { status: 200, body: JSON.stringify({ access_token: "tok", expires_in: 3600 }) };
+      }
+      if (request.url.includes("/v2/checkout/orders") && request.method === "POST") {
+        return {
+          status: 201,
+          body: JSON.stringify({
+            id: "ORDER-SBX-REDIR",
+            status: "CREATED",
+            links: [
+              {
+                rel: "approve",
+                href: "https://www.sandbox.paypal.com/checkoutnow?token=ORDER-SBX-REDIR",
+              },
+            ],
+          }),
+        };
+      }
+      return { status: 404, body: "" };
+    });
+    await assert.rejects(
+      () =>
+        gateway.createCheckout(
+          { ...payPalCredentials, sandbox: false },
+          {
+            orderId: "order-9b",
+            orderNumber: "M-9B",
+            invoiceId: "order-9b-a",
+            amount: 10,
+            currency: "MXN",
+            description: "Pedido",
+            returnUrl: "https://mallorca.test/ok",
+            cancelUrl: "https://mallorca.test/cancel",
+          },
+        ),
+      (error: unknown) =>
+        error instanceof PaymentGatewayError && error.code === "PAYMENT_SANDBOX_BLOCKED",
+    );
+    if (previous === undefined) delete process.env.PAYMENT_ENVIRONMENT;
+    else process.env.PAYMENT_ENVIRONMENT = previous;
+  });
+
   it("refuses checkout without a client id", async () => {
     const gateway = createPayPalGateway();
     await assert.rejects(
@@ -682,5 +758,91 @@ describe("PayPal gateway", () => {
       }),
       (error: unknown) => error instanceof PaymentGatewayError && error.status === 503,
     );
+  });
+
+  it("rejects sandbox webhook cert_url while Live is active and live cert_url while Sandbox is active", async () => {
+    clearPayPalTokenCache();
+    const prev = process.env.PAYMENT_ENVIRONMENT;
+    const gateway = createPayPalGateway(async (request) => {
+      if (request.url.endsWith("/v1/oauth2/token")) {
+        return { status: 200, body: JSON.stringify({ access_token: "tok", expires_in: 3600 }) };
+      }
+      return { status: 200, body: JSON.stringify({ verification_status: "SUCCESS" }) };
+    });
+    const baseHeaders = {
+      "paypal-transmission-id": "tx-1",
+      "paypal-transmission-time": "2026-12-07T00:00:00Z",
+      "paypal-transmission-sig": "sig",
+      "paypal-auth-algo": "SHA256withRSA",
+    };
+
+    process.env.PAYMENT_ENVIRONMENT = "live";
+    const sandboxCertInLive = await gateway.verifyWebhook(
+      { ...payPalCredentials, sandbox: false },
+      {
+        headers: { ...baseHeaders, "paypal-cert-url": "https://api.sandbox.paypal.com/v1/notifications/certs/CERT" },
+        query: {},
+        body: {},
+      },
+    );
+    assert.equal(sandboxCertInLive, false);
+
+    const liveCertInLive = await gateway.verifyWebhook(
+      { ...payPalCredentials, sandbox: false },
+      {
+        headers: { ...baseHeaders, "paypal-cert-url": "https://api.paypal.com/v1/notifications/certs/CERT" },
+        query: {},
+        body: {},
+      },
+    );
+    assert.equal(liveCertInLive, true);
+
+    process.env.PAYMENT_ENVIRONMENT = "sandbox";
+    const liveCertInSandbox = await gateway.verifyWebhook(
+      { ...payPalCredentials, sandbox: true },
+      {
+        headers: { ...baseHeaders, "paypal-cert-url": "https://api.paypal.com/v1/notifications/certs/CERT" },
+        query: {},
+        body: {},
+      },
+    );
+    assert.equal(liveCertInSandbox, false);
+
+    if (prev === undefined) delete process.env.PAYMENT_ENVIRONMENT;
+    else process.env.PAYMENT_ENVIRONMENT = prev;
+  });
+
+  it("verifies OAuth read-only without creating orders and flags 401 as environment mismatch", async () => {
+    clearPayPalTokenCache();
+    const prev = process.env.PAYMENT_ENVIRONMENT;
+    process.env.PAYMENT_ENVIRONMENT = "live";
+
+    const urls: string[] = [];
+    const liveCreds = { ...payPalCredentials, sandbox: false, publicKey: "sbx-client-id" };
+
+    const mismatch = await verifyPayPalCredentials(liveCreds, async (request) => {
+      urls.push(`${request.method} ${request.url}`);
+      return { status: 401, body: JSON.stringify({ error: "invalid_client" }) };
+    });
+    assert.equal(mismatch.ok, false);
+    assert.equal(mismatch.oauthStatus, "mismatch");
+    assert.equal(mismatch.errorCode, "PAYMENT_CREDENTIALS_ENVIRONMENT_MISMATCH");
+    assert.equal(getPayPalOAuthStatus(liveCreds), "mismatch");
+    assert.deepEqual(urls, ["POST https://api-m.paypal.com/v1/oauth2/token"]);
+
+    const verified = await verifyPayPalCredentials(
+      { ...liveCreds, publicKey: "live-client-id" },
+      async (request) => {
+        urls.push(`${request.method} ${request.url}`);
+        return { status: 200, body: JSON.stringify({ access_token: "live-tok", expires_in: 3600 }) };
+      },
+    );
+    assert.equal(verified.ok, true);
+    assert.equal(verified.environment, "live");
+    assert.equal(verified.host, "https://api-m.paypal.com");
+    assert.equal(verified.oauthStatus, "verified");
+
+    if (prev === undefined) delete process.env.PAYMENT_ENVIRONMENT;
+    else process.env.PAYMENT_ENVIRONMENT = prev;
   });
 });

@@ -10,6 +10,7 @@ import {
 } from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
 import { isAllowedCorsOrigin } from "./lib/cors-origins";
+import { isLocalDevAuthFlagOn } from "./lib/local-dev-guard";
 import { logger } from "./lib/logger";
 import { securityHeaders } from "./lib/security-headers";
 
@@ -45,26 +46,51 @@ app.use(
     },
   }),
 );
-app.use(
-  express.json({
-    // Careers CV is sent as base64 JSON; keep headroom for large PDFs.
-    limit: "100mb",
-    verify: (req, _res, buf) => {
-      if (req.url?.includes("/webhooks/payments")) {
-        (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
-      }
-    },
-  }),
-);
-app.use(express.urlencoded({ extended: true }));
-app.use(
-  clerkMiddleware((req) => ({
-    publishableKey: publishableKeyFromHost(
-      getClerkProxyHost(req) ?? "",
-      process.env.CLERK_PUBLISHABLE_KEY,
-    ),
-  })),
-);
+function isCareersApply(req: express.Request) {
+  const path = req.path || "";
+  const url = req.url || "";
+  return (
+    req.method === "POST" &&
+    (path === "/api/careers/apply" ||
+      path === "/careers/apply" ||
+      url.startsWith("/api/careers/apply") ||
+      url.startsWith("/careers/apply"))
+  );
+}
+
+const jsonVerify = (req: express.Request, _res: express.Response, buf: Buffer) => {
+  if (req.url?.includes("/webhooks/payments")) {
+    (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+  }
+};
+
+app.use((req, res, next) => {
+  if (isCareersApply(req)) {
+    return express.json({ limit: "25mb", verify: jsonVerify })(req, res, next);
+  }
+  return express.json({ limit: "1mb", verify: jsonVerify })(req, res, next);
+});
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
+const clerkSecretConfigured = Boolean(process.env.CLERK_SECRET_KEY?.trim());
+if (clerkSecretConfigured) {
+  app.use(
+    clerkMiddleware((req) => ({
+      publishableKey: publishableKeyFromHost(
+        getClerkProxyHost(req) ?? "",
+        process.env.CLERK_PUBLISHABLE_KEY,
+      ),
+    })),
+  );
+} else if (isLocalDevAuthFlagOn(process.env)) {
+  logger.warn(
+    { event: "clerk_middleware_skipped_local_dev" },
+    "CLERK_SECRET_KEY missing; skipping Clerk middleware (LOCAL_DEV_AUTH)",
+  );
+} else {
+  throw new Error(
+    "CLERK_SECRET_KEY is required unless LOCAL_DEV_AUTH=true in development",
+  );
+}
 
 app.get("/wp-content/uploads/2026/11/MallorcaNavidad.pdf", (_req, res) => {
   res.redirect(

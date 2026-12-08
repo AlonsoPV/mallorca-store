@@ -1,0 +1,25 @@
+# Disposable Postgres for local/CI integration tests.
+# Usage (PowerShell):
+#   docker compose -f docker-compose.test.yml up -d
+#   $env:TEST_DATABASE_URL = "postgresql://mallorca_test:mallorca_test@127.0.0.1:55432/mallorca_test"
+#   pnpm --filter @workspace/api-server run test:integration
+# Tear down:
+#   docker compose -f docker-compose.test.yml down -v
+
+services:
+  mallorca-test-db:
+    image: postgres:16-alpine
+    container_name: mallorca-test-db
+    environment:
+      POSTGRES_USER: mallorca_test
+      POSTGRES_PASSWORD: mallorca_test
+      POSTGRES_DB: mallorca_test
+    ports:
+      - "55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mallorca_test -d mallorca_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 20

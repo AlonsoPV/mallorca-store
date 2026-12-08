@@ -360,6 +360,19 @@ export async function customFetch<T = unknown>(
     }
   }
 
+  // Guest cart capability secret (paired with cart UUID).
+  if (!headers.has("x-cart-token") && typeof localStorage !== "undefined") {
+    const url = resolveUrl(input);
+    if (
+      url.includes("/cart") ||
+      url.includes("/orders") ||
+      url.includes("/fulfillment")
+    ) {
+      const cartToken = localStorage.getItem("mallorca_cart_token");
+      if (cartToken) headers.set("x-cart-token", cartToken);
+    }
+  }
+
   const requestInfo = { method, url: resolveUrl(input) };
 
   const response = await fetch(input, { ...init, method, headers });

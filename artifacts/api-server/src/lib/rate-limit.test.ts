@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { consumeRateLimit } from "./rate-limit.ts";
+import { consumeRateLimit } from "./rate-limit-core.ts";
 
 test("rate limit allows up to max then blocks until window resets", () => {
   const store = new Map();

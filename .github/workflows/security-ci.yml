@@ -1,0 +1,61 @@
+name: security-ci
+
+on:
+  push:
+    branches: [main, master, "security/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mallorca_test
+          POSTGRES_PASSWORD: mallorca_test
+          POSTGRES_DB: mallorca_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mallorca_test -d mallorca_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://mallorca_test:mallorca_test@127.0.0.1:5432/mallorca_test
+      DATABASE_URL: postgresql://mallorca_test:mallorca_test@127.0.0.1:5432/mallorca_test
+      MALLORCA_EMBEDDED_TEST_DB: "0"
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Security release gate
+        run: pnpm security:release-gate

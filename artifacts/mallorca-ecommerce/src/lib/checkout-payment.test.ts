@@ -4,9 +4,12 @@ import {
   assertDeliveryPaymentAllowed,
   checkoutCtaLabel,
   checkoutPayCopy,
+  isSandboxPaymentLink,
   isSettledPaymentError,
+  orderHasSandboxPayment,
   paymentSyncShouldStop,
   paypalReturnCheckoutId,
+  sanitizeCustomerPaymentLink,
   selectCheckoutPaymentMethod,
 } from "./checkout-payment.ts";
 
@@ -75,6 +78,39 @@ describe("paymentSyncShouldStop", () => {
     assert.equal(paymentSyncShouldStop({ paymentStatus: "unpaid", reason: "missing_checkout" }, null), true);
     assert.equal(paymentSyncShouldStop({ paymentStatus: "unpaid", reason: "in_progress" }, null), false);
     assert.equal(paymentSyncShouldStop(null, { status: 500, data: { code: "PAYMENT_SYNC_FAILED" } }), true);
+    assert.equal(paymentSyncShouldStop(null, { status: 409, data: { code: "PAYMENT_ENVIRONMENT_MISMATCH" } }), true);
     assert.equal(paymentSyncShouldStop(null, { status: 502, data: { code: "PAYMENT_PROVIDER_REJECTED" } }), false);
+  });
+});
+
+describe("sandbox historical payment links in Admin & WhatsApp", () => {
+  it("flags sandbox PayPal URLs and omits them from customer WhatsApp messages", () => {
+    const sbxUrl = "https://www.sandbox.paypal.com/checkoutnow?token=123";
+    assert.equal(isSandboxPaymentLink(sbxUrl), true);
+    assert.equal(isSandboxPaymentLink("https://www.paypal.com/checkoutnow?token=123"), false);
+    assert.equal(
+      orderHasSandboxPayment({
+        paymentLinkUrl: sbxUrl,
+        paymentEnvironment: null,
+        paymentLinkIsSandbox: false,
+      }),
+      true,
+    );
+    assert.equal(
+      sanitizeCustomerPaymentLink({
+        paymentLinkUrl: sbxUrl,
+        paymentEnvironment: "sandbox",
+        paymentLinkIsSandbox: true,
+      }),
+      null,
+    );
+    assert.equal(
+      sanitizeCustomerPaymentLink({
+        paymentLinkUrl: "https://pasteleria-mallorca.mx/pedido/1/tok?pay=1",
+        paymentEnvironment: null,
+        paymentLinkIsSandbox: false,
+      }),
+      "https://pasteleria-mallorca.mx/pedido/1/tok?pay=1",
+    );
   });
 });

@@ -458,6 +458,8 @@ function cartView(cart) {
     const product = products.find((row) => row.id === item.productId);
     return Boolean(product) && (product.status ?? "active") === "active";
   });
+  const liveBranch = branches.find((row) => row.id === cart.branch?.id);
+  if (liveBranch) cart.branch = liveBranch;
   const subtotal = cart.items.reduce((sum, item) => sum + item.lineTotal, 0);
   const quantity = cart.items.reduce((sum, item) => sum + item.quantity, 0);
   return {
@@ -2048,15 +2050,14 @@ const server = http.createServer(async (req, res) => {
             return;
           }
           const prev = branches[idx];
-          const next = {
-            ...prev,
+          const next = Object.assign(prev, {
             ...body,
             id,
             ...(body.whatsapp !== undefined
               ? { whatsapp: normalizeMockWhatsapp(body.whatsapp) }
               : {}),
             active: (body.status ?? prev.status) === "active",
-          };
+          });
           const hasStructured =
             body.street !== undefined ||
             body.externalNumber !== undefined ||
@@ -2738,6 +2739,130 @@ const server = http.createServer(async (req, res) => {
         send(res, 200, order);
       })
       .catch(() => send(res, 400, { error: "Invalid body" }));
+    return;
+  }
+
+  const paymentLinkMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/payment-link(?:\/(send|copy))?$/);
+  if (paymentLinkMatch) {
+    if (!requireLocalAuth(req, res)) return;
+    const order = orders.find((o) => o.id === paymentLinkMatch[1]);
+    if (!order) {
+      send(res, 404, { error: "Order not found" });
+      return;
+    }
+    const action = paymentLinkMatch[2] || null;
+    const unpaid =
+      order.paymentStatus !== "paid" &&
+      order.paymentStatus !== "cancelled" &&
+      order.status !== "cancelled";
+    const allow = Boolean(unpaid && order.paymentMethod === "PAYPAL");
+    if (!order._paymentLink) {
+      const seed = Buffer.from(`mock-${order.id}`).toString("hex");
+      order._paymentLink = {
+        tokenId: 9000 + Math.floor(Math.random() * 1000),
+        token: (seed + "a".repeat(48)).slice(0, 48),
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        notifications: [],
+      };
+    }
+    const link = order._paymentLink;
+    const pendingAmount = Math.max(0, Number(order.total) - Number(order.amountPaid || 0));
+    const preview = {
+      allowSend: allow,
+      allowCopy: allow,
+      code: allow ? "eligible" : order.paymentStatus === "paid" ? "paid" : unpaid ? "live_not_ready" : "cancelled",
+      message: allow
+        ? "Listo para enviar un enlace de recuperación PayPal Live."
+        : order.paymentStatus === "paid"
+          ? "Este pedido ya está pagado."
+          : unpaid
+            ? "PayPal Live no está listo. No se puede enviar el enlace."
+            : "El pedido está cancelado.",
+      reuseSandboxLink: false,
+      productionLiveReady: allow,
+      productionBlockReason: allow ? null : "MOCK_LIVE_REQUIRED",
+      provider: "PAYPAL",
+      environment: allow ? "live" : "sandbox",
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      total: order.total,
+      pendingAmount,
+      currency: "MXN",
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      lastUpdatedAt: order.updatedAt || order.createdAt || null,
+      reconciliation: null,
+      sandboxHistorical: Boolean(order.paymentLinkIsSandbox),
+      activeLinkExpiresAt: allow ? link.expiresAt : null,
+      customerEmail: order.customerEmail,
+      branchName: order.branchName || null,
+      lastNotification: [...link.notifications].reverse().find((n) => n.type === "manual_email" || n.type === "auto_email") || null,
+      preview: {
+        subject: `Completa el pago de tu pedido ${order.orderNumber} | Mallorca`,
+        html: `<div style="font-family:Arial,sans-serif;color:#362521"><h1 style="color:#713645">MALLORCA</h1><p>Completar mi pago</p><p>https://pasteleria-mallorca.mx/pagar/${link.token}</p></div>`,
+        text: `Completar mi pago\nhttps://pasteleria-mallorca.mx/pagar/${link.token}`,
+      },
+      history: link.notifications.map((n) => ({
+        tokenId: link.tokenId,
+        createdAt: n.at,
+        recipientEmail: n.recipient,
+        result: n.status === "accepted" ? "sent" : "failed",
+        type: n.type,
+      })),
+    };
+    if (req.method === "GET" && !action) {
+      send(res, 200, preview);
+      return;
+    }
+    if (!allow) {
+      send(res, unpaid ? 503 : 409, { error: preview.message, code: String(preview.code).toUpperCase() });
+      return;
+    }
+    if (req.method === "POST" && action === "copy") {
+      link.notifications.push({
+        at: new Date().toISOString(),
+        status: "accepted",
+        recipient: null,
+        type: "copied",
+      });
+      send(res, 200, {
+        url: `https://pasteleria-mallorca.mx/pagar/${link.token}`,
+        expiresAt: link.expiresAt,
+        tokenId: link.tokenId,
+        reused: true,
+      });
+      return;
+    }
+    if (req.method === "POST" && action === "send") {
+      readJson(req)
+        .then((body) => {
+          const recipient = String(body?.recipient || order.customerEmail || "").trim().toLowerCase();
+          link.notifications.push({
+            at: new Date().toISOString(),
+            status: "accepted",
+            recipient,
+            type: "manual_email",
+          });
+          send(res, 200, {
+            orderId: order.id,
+            tokenId: link.tokenId,
+            recipient,
+            expiresAt: link.expiresAt,
+          });
+        })
+        .catch(() => send(res, 400, { error: "Invalid body" }));
+      return;
+    }
+    send(res, 409, {
+      error: "Confirma el envío del correo desde el detalle del pedido.",
+      code: "PAYMENT_LINK_CONFIRM_REQUIRED",
+    });
+    return;
+  }
+
+  const payTokenMatch = path.match(/^\/api\/pay\/([^/]+)(?:\/(checkout|sync))?$/);
+  if (payTokenMatch) {
+    send(res, 404, { error: "El enlace no es válido.", code: "PAYMENT_LINK_NOT_FOUND" });
     return;
   }
 

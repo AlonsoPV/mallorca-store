@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { calculatePromotionPrice } from "./catalog-promotions.ts";
 import { computeDeliveryFee } from "./delivery-validation.ts";
 import { parseProductImportCsv } from "./inventory.ts";

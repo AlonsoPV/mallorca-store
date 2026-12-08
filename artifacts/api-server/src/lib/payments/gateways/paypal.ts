@@ -1,5 +1,22 @@
 import { logger } from "../../logger.ts";
 import {
+  clearPayPalTokenCache,
+  deleteCachedPayPalToken,
+  getCachedPayPalToken,
+  getPayPalOAuthStatus,
+  isPayPalOAuthMismatch,
+  payPalOAuthFingerprint,
+  setCachedPayPalToken,
+  setPayPalOAuthStatus,
+  type PayPalOAuthStatus,
+} from "./paypal-oauth-state.ts";
+export {
+  clearPayPalTokenCache,
+  getPayPalOAuthStatus,
+  isPayPalOAuthMismatch,
+  type PayPalOAuthStatus,
+};
+import {
   asNumber,
   asRecord,
   asString,
@@ -16,17 +33,15 @@ import {
   type GatewayHttp,
   type GatewayPayment,
   type GatewayWebhookEvent,
-  type GatewayWebhookRequest,
   type PaymentGateway,
 } from "./types.ts";
-import { assertSandboxSafeRedirect, sandboxGuardedHttp } from "../sandbox-lock.ts";
-
-type CachedToken = { token: string; expiresAt: number };
-const tokenCache = new Map<string, CachedToken>();
-
-export function clearPayPalTokenCache(): void {
-  tokenCache.clear();
-}
+import {
+  assertSandboxSafeRedirect,
+  isLivePayPalHost,
+  isSandboxPayPalHost,
+  livePaymentsBlocked,
+  sandboxGuardedHttp,
+} from "../sandbox-lock.ts";
 
 export function payPalApiBase(sandbox: boolean): string {
   return sandbox ? "https://api-m.sandbox.paypal.com" : "https://api-m.paypal.com";
@@ -100,31 +115,94 @@ function paymentFromOrder(payload: Record<string, unknown>): GatewayPayment {
 async function accessToken(
   http: GatewayHttp,
   credentials: GatewayCredentials,
+  options: { bypassCache?: boolean } = {},
 ): Promise<{ token: string; base: string }> {
   const { clientId, secret } = requireClient(credentials);
   const base = payPalApiBase(credentials.sandbox);
-  const cacheKey = `${base}:${clientId}`;
-  const cached = tokenCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return { token: cached.token, base };
-  const payload = assertProviderOk(
-    await http({
-      method: "POST",
-      url: `${base}/v1/oauth2/token`,
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString("base64")}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: "grant_type=client_credentials",
-    }),
-    "token",
-  ) as Record<string, unknown>;
+  const expectedBase = credentials.sandbox ? "https://api-m.sandbox.paypal.com" : "https://api-m.paypal.com";
+  if (base !== expectedBase) {
+    throw new PaymentGatewayError("PAYMENT_CONFIG_CONFLICT", "PayPal API base mismatch", 503);
+  }
+  const cacheKey = payPalOAuthFingerprint(credentials) ?? `${base}:${clientId}`;
+  if (!options.bypassCache) {
+    const cachedToken = getCachedPayPalToken(cacheKey);
+    if (cachedToken) return { token: cachedToken, base };
+  }
+  const res = await http({
+    method: "POST",
+    url: `${base}/v1/oauth2/token`,
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString("base64")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  if (res.status === 401 || res.status === 403) {
+    setPayPalOAuthStatus(cacheKey, "mismatch");
+    deleteCachedPayPalToken(cacheKey);
+    throw new PaymentGatewayError(
+      "PAYMENT_CREDENTIALS_ENVIRONMENT_MISMATCH",
+      `PayPal OAuth rejected credentials for ${credentials.sandbox ? "Sandbox" : "Live"} environment (${res.status})`,
+      502,
+    );
+  }
+  const payload = assertProviderOk(res, "token") as Record<string, unknown>;
   const token = asString(payload.access_token);
   if (!token) {
     throw new PaymentGatewayError("PAYMENT_PROVIDER_REJECTED", "PayPal did not return an access token", 502);
   }
+  setPayPalOAuthStatus(cacheKey, "verified");
   const expiresIn = asNumber(payload.expires_in) ?? 300;
-  tokenCache.set(cacheKey, { token, expiresAt: Date.now() + Math.max(30, expiresIn - 60) * 1000 });
+  setCachedPayPalToken(cacheKey, token, expiresIn);
   return { token, base };
+}
+
+export type PayPalVerifyResult = {
+  ok: boolean;
+  environment: "sandbox" | "live";
+  host: string;
+  oauthStatus: PayPalOAuthStatus | "error";
+  webhookIdConfigured: boolean;
+  errorCode: string | null;
+  message: string;
+};
+
+/**
+ * Non-financial PayPal credential & environment verification.
+ * Performs ONLY `POST /v1/oauth2/token` against the active environment host; never creates orders or captures.
+ */
+export async function verifyPayPalCredentials(
+  credentials: GatewayCredentials,
+  http: GatewayHttp = defaultGatewayHttp,
+): Promise<PayPalVerifyResult> {
+  const environment = credentials.sandbox ? "sandbox" : "live";
+  const host = payPalApiBase(credentials.sandbox);
+  const webhookIdConfigured = Boolean(credentials.webhookSecret?.trim());
+  const call = sandboxGuardedHttp(http, "PAYPAL");
+  try {
+    await accessToken(call, credentials, { bypassCache: true });
+    return {
+      ok: true,
+      environment,
+      host,
+      oauthStatus: "verified",
+      webhookIdConfigured,
+      errorCode: null,
+      message: `OAuth ${environment.toUpperCase()} verificado contra ${host}`,
+    };
+  } catch (error) {
+    const code = error instanceof PaymentGatewayError ? error.code : "PAYPAL_VERIFY_FAILED";
+    const message = error instanceof Error ? error.message : "No se pudo verificar PayPal";
+    return {
+      ok: false,
+      environment,
+      host,
+      oauthStatus: code === "PAYMENT_CREDENTIALS_ENVIRONMENT_MISMATCH" ? "mismatch" : "error",
+      webhookIdConfigured,
+      errorCode: code,
+      message,
+    };
+  }
 }
 
 function paymentFromCapture(payload: Record<string, unknown>): GatewayPayment {
@@ -173,7 +251,7 @@ async function readOrder(http: GatewayHttp, credentials: GatewayCredentials, ord
 }
 
 export function createPayPalGateway(http: GatewayHttp = defaultGatewayHttp): PaymentGateway {
-  const call = sandboxGuardedHttp(http);
+  const call = sandboxGuardedHttp(http, "PAYPAL");
   return {
     code: "PAYPAL",
     async createCheckout(credentials, input: CreateCheckoutInput) {
@@ -312,9 +390,20 @@ export function createPayPalGateway(http: GatewayHttp = defaultGatewayHttp): Pay
       } catch {
         return false;
       }
+      if (parsedCert.protocol !== "https:") return false;
       const certHost = parsedCert.hostname.toLowerCase();
-      const isPayPalHost = certHost === "paypal.com" || certHost.endsWith(".paypal.com");
-      if (parsedCert.protocol !== "https:" || !isPayPalHost) return false;
+      const forceSandbox = credentials.sandbox || livePaymentsBlocked(process.env, "PAYPAL");
+      if (forceSandbox) {
+        if (!isSandboxPayPalHost(certHost)) {
+          logger.warn({ provider: "PAYPAL", certHost, stage: "webhook_verify" }, "non-sandbox cert host rejected in sandbox");
+          return false;
+        }
+      } else {
+        if (isSandboxPayPalHost(certHost) || !isLivePayPalHost(certHost)) {
+          logger.warn({ provider: "PAYPAL", certHost, stage: "webhook_verify" }, "sandbox/invalid cert host rejected in live");
+          return false;
+        }
+      }
       const { token, base } = await accessToken(call, credentials);
       const response = await call({
         method: "POST",

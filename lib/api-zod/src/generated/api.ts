@@ -18,16 +18,16 @@ import * as zod from 'zod';
 
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1),
-  "size": zod.number().int().min(1),
+  "size": zod.int().min(1),
   "contentType": zod.string().min(1)
 })
 
 export const RequestUploadUrlResponse = zod.object({
-  "uploadURL": zod.string().url(),
+  "uploadURL": zod.url(),
   "objectPath": zod.string(),
   "metadata": zod.object({
   "name": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })
 })
@@ -61,7 +61,7 @@ export const ResolveStaffUsernameBody = zod.object({
 })
 
 export const ResolveStaffUsernameResponse = zod.object({
-  "email": zod.string().email()
+  "email": zod.email()
 })
 
 
@@ -106,7 +106,7 @@ export const ConfirmPasswordResetResponse = zod.object({
  * @summary List active branches
  */
 export const ListBranchesResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -147,15 +147,15 @@ export const ListBranchesResponseItem = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -182,7 +182,7 @@ export const getBranchResponseTwoProductsItemAvailabilityItemPromotionOneSavings
 
 
 export const GetBranchResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -223,15 +223,15 @@ export const GetBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -240,7 +240,7 @@ export const GetBranchResponse = zod.object({
   "active": zod.boolean()
 }).and(zod.object({
   "products": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -250,7 +250,7 @@ export const GetBranchResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -258,29 +258,29 @@ export const GetBranchResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(getBranchResponseTwoProductsItemAvailabilityItemPromotionOneValueMin),
@@ -289,7 +289,7 @@ export const GetBranchResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(getBranchResponseTwoProductsItemAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(getBranchResponseTwoProductsItemAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }))
@@ -300,12 +300,12 @@ export const GetBranchResponse = zod.object({
  * @summary List catalog categories
  */
 export const ListCategoriesResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "description": zod.string().nullable(),
   "imageUrl": zod.string().nullable(),
-  "productCount": zod.number().int()
+  "productCount": zod.int()
 })
 export const ListCategoriesResponse = zod.array(ListCategoriesResponseItem)
 
@@ -332,7 +332,7 @@ export const listProductsResponseAvailabilityItemPromotionOneSavingsMin = 0;
 
 
 export const ListProductsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -342,7 +342,7 @@ export const ListProductsResponseItem = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -350,29 +350,29 @@ export const ListProductsResponseItem = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(listProductsResponseAvailabilityItemPromotionOneValueMin),
@@ -381,7 +381,7 @@ export const ListProductsResponseItem = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(listProductsResponseAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(listProductsResponseAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })
@@ -416,7 +416,7 @@ export const getProductResponseTwoCrossSellProductsItemAvailabilityItemPromotion
 
 
 export const GetProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -426,7 +426,7 @@ export const GetProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -434,29 +434,29 @@ export const GetProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(getProductResponseOneAvailabilityItemPromotionOneValueMin),
@@ -465,7 +465,7 @@ export const GetProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(getProductResponseOneAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(getProductResponseOneAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }).and(zod.object({
@@ -477,11 +477,11 @@ export const GetProductResponse = zod.object({
   "conservation": zod.string().nullable(),
   "weight": zod.string().nullable(),
   "portions": zod.string().nullable(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(getProductResponseTwoCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(getProductResponseTwoCrossSellProductIdsMax).optional(),
   "crossSellProducts": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -491,7 +491,7 @@ export const GetProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -499,29 +499,29 @@ export const GetProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(getProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneValueMin),
@@ -530,12 +530,12 @@ export const GetProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(getProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(getProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })).optional(),
   "variants": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "value": zod.string(),
   "sku": zod.string(),
@@ -549,22 +549,22 @@ export const GetProductResponse = zod.object({
  * @summary Get the admin overview metrics
  */
 export const GetAdminSummaryResponse = zod.object({
-  "totalProducts": zod.number().int(),
-  "activeProducts": zod.number().int(),
-  "totalBranches": zod.number().int(),
-  "lowStockProducts": zod.number().int(),
-  "criticalStockProducts": zod.number().int().optional(),
-  "outOfStockProducts": zod.number().int(),
-  "ordersToday": zod.number().int(),
-  "ordersPending": zod.number().int(),
-  "ordersNextHour": zod.number().int(),
-  "alertsCount": zod.number().int(),
+  "totalProducts": zod.int(),
+  "activeProducts": zod.int(),
+  "totalBranches": zod.int(),
+  "lowStockProducts": zod.int(),
+  "criticalStockProducts": zod.int().optional(),
+  "outOfStockProducts": zod.int(),
+  "ordersToday": zod.int(),
+  "ordersPending": zod.int(),
+  "ordersNextHour": zod.int(),
+  "alertsCount": zod.int(),
   "salesToday": zod.number(),
   "branchSummaries": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchName": zod.string(),
-  "activeProducts": zod.number().int(),
-  "lowStockProducts": zod.number().int()
+  "activeProducts": zod.int(),
+  "lowStockProducts": zod.int()
 }))
 })
 
@@ -586,7 +586,7 @@ export const listAdminProductsResponseOneAvailabilityItemPromotionOneSavingsMin 
 
 
 export const ListAdminProductsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -596,7 +596,7 @@ export const ListAdminProductsResponseItem = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -604,29 +604,29 @@ export const ListAdminProductsResponseItem = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(listAdminProductsResponseOneAvailabilityItemPromotionOneValueMin),
@@ -635,7 +635,7 @@ export const ListAdminProductsResponseItem = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(listAdminProductsResponseOneAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(listAdminProductsResponseOneAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }).and(zod.object({
@@ -677,27 +677,27 @@ export const CreateProductBody = zod.object({
   "description": zod.string(),
   "price": zod.number().min(createProductBodyPriceMin),
   "salePrice": zod.number().nullable(),
-  "categoryId": zod.number().int().describe('Primary category (legacy). Prefer categoryIds + primaryCategoryId.'),
-  "categoryIds": zod.array(zod.number().int()).min(1).optional(),
-  "primaryCategoryId": zod.number().int().optional(),
+  "categoryId": zod.int().describe('Primary category (legacy). Prefer categoryIds + primaryCategoryId.'),
+  "categoryIds": zod.array(zod.int()).min(1).optional(),
+  "primaryCategoryId": zod.int().optional(),
   "tags": zod.array(zod.string()).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(createProductBodyCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(createProductBodyCrossSellProductIdsMax).optional(),
   "imageUrl": zod.string().nullable(),
   "gallery": zod.array(zod.string()).optional(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
   "status": zod.enum(['draft', 'active', 'inactive']),
-  "minimumLeadTimeHours": zod.number().int().min(createProductBodyMinimumLeadTimeHoursMin),
+  "minimumLeadTimeHours": zod.int().min(createProductBodyMinimumLeadTimeHoursMin),
   "branchConfigurations": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "available": zod.boolean().optional(),
-  "inventory": zod.number().int().min(createProductBodyBranchConfigurationsItemInventoryMin).optional(),
-  "minStock": zod.number().int().min(createProductBodyBranchConfigurationsItemMinStockMin).optional(),
-  "criticalStock": zod.number().int().min(createProductBodyBranchConfigurationsItemCriticalStockMin).nullish(),
+  "inventory": zod.int().min(createProductBodyBranchConfigurationsItemInventoryMin).optional(),
+  "minStock": zod.int().min(createProductBodyBranchConfigurationsItemMinStockMin).optional(),
+  "criticalStock": zod.int().min(createProductBodyBranchConfigurationsItemCriticalStockMin).nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().nullish(),
+  "preparationTimeMinutes": zod.int().nullish(),
   "pickupAvailable": zod.boolean().optional(),
   "deliveryAvailable": zod.boolean().optional()
 })).optional(),
@@ -707,7 +707,7 @@ export const CreateProductBody = zod.object({
   "value": zod.number().min(createProductBodyPromotionsItemValueMin),
   "startsAt": zod.coerce.date(),
   "endsAt": zod.coerce.date().describe('Must be later than startsAt.'),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 })).optional()
 })
 
@@ -728,7 +728,7 @@ export const createProductResponseTwoCrossSellProductsItemAvailabilityItemPromot
 
 
 export const CreateProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -738,7 +738,7 @@ export const CreateProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -746,29 +746,29 @@ export const CreateProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(createProductResponseOneAvailabilityItemPromotionOneValueMin),
@@ -777,7 +777,7 @@ export const CreateProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(createProductResponseOneAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(createProductResponseOneAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }).and(zod.object({
@@ -789,11 +789,11 @@ export const CreateProductResponse = zod.object({
   "conservation": zod.string().nullable(),
   "weight": zod.string().nullable(),
   "portions": zod.string().nullable(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(createProductResponseTwoCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(createProductResponseTwoCrossSellProductIdsMax).optional(),
   "crossSellProducts": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -803,7 +803,7 @@ export const CreateProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -811,29 +811,29 @@ export const CreateProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(createProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneValueMin),
@@ -842,12 +842,12 @@ export const CreateProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(createProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(createProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })).optional(),
   "variants": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "value": zod.string(),
   "sku": zod.string(),
@@ -881,7 +881,7 @@ export const getAdminProductResponseTwoCrossSellProductsItemAvailabilityItemProm
 
 
 export const GetAdminProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -891,7 +891,7 @@ export const GetAdminProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -899,29 +899,29 @@ export const GetAdminProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(getAdminProductResponseOneAvailabilityItemPromotionOneValueMin),
@@ -930,7 +930,7 @@ export const GetAdminProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(getAdminProductResponseOneAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(getAdminProductResponseOneAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }).and(zod.object({
@@ -942,11 +942,11 @@ export const GetAdminProductResponse = zod.object({
   "conservation": zod.string().nullable(),
   "weight": zod.string().nullable(),
   "portions": zod.string().nullable(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(getAdminProductResponseTwoCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(getAdminProductResponseTwoCrossSellProductIdsMax).optional(),
   "crossSellProducts": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -956,7 +956,7 @@ export const GetAdminProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -964,29 +964,29 @@ export const GetAdminProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(getAdminProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneValueMin),
@@ -995,12 +995,12 @@ export const GetAdminProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(getAdminProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(getAdminProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })).optional(),
   "variants": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "value": zod.string(),
   "sku": zod.string(),
@@ -1042,27 +1042,27 @@ export const UpdateProductBody = zod.object({
   "description": zod.string().optional(),
   "price": zod.number().min(updateProductBodyPriceMin).optional(),
   "salePrice": zod.number().nullish(),
-  "categoryId": zod.number().int().optional(),
-  "categoryIds": zod.array(zod.number().int()).min(1).optional(),
-  "primaryCategoryId": zod.number().int().optional(),
+  "categoryId": zod.int().optional(),
+  "categoryIds": zod.array(zod.int()).min(1).optional(),
+  "primaryCategoryId": zod.int().optional(),
   "tags": zod.array(zod.string()).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(updateProductBodyCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(updateProductBodyCrossSellProductIdsMax).optional(),
   "imageUrl": zod.string().nullish(),
   "gallery": zod.array(zod.string()).optional(),
   "featured": zod.boolean().optional(),
   "seasonal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "minimumLeadTimeHours": zod.number().int().min(updateProductBodyMinimumLeadTimeHoursMin).optional(),
+  "minimumLeadTimeHours": zod.int().min(updateProductBodyMinimumLeadTimeHoursMin).optional(),
   "branchConfigurations": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "available": zod.boolean().optional(),
-  "inventory": zod.number().int().min(updateProductBodyBranchConfigurationsItemInventoryMin).optional(),
-  "minStock": zod.number().int().min(updateProductBodyBranchConfigurationsItemMinStockMin).optional(),
-  "criticalStock": zod.number().int().min(updateProductBodyBranchConfigurationsItemCriticalStockMin).nullish(),
+  "inventory": zod.int().min(updateProductBodyBranchConfigurationsItemInventoryMin).optional(),
+  "minStock": zod.int().min(updateProductBodyBranchConfigurationsItemMinStockMin).optional(),
+  "criticalStock": zod.int().min(updateProductBodyBranchConfigurationsItemCriticalStockMin).nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().nullish(),
+  "preparationTimeMinutes": zod.int().nullish(),
   "pickupAvailable": zod.boolean().optional(),
   "deliveryAvailable": zod.boolean().optional()
 })).optional(),
@@ -1072,7 +1072,7 @@ export const UpdateProductBody = zod.object({
   "value": zod.number().min(updateProductBodyPromotionsItemValueMin),
   "startsAt": zod.coerce.date(),
   "endsAt": zod.coerce.date().describe('Must be later than startsAt.'),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 })).optional()
 })
 
@@ -1093,7 +1093,7 @@ export const updateProductResponseTwoCrossSellProductsItemAvailabilityItemPromot
 
 
 export const UpdateProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -1103,7 +1103,7 @@ export const UpdateProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -1111,29 +1111,29 @@ export const UpdateProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(updateProductResponseOneAvailabilityItemPromotionOneValueMin),
@@ -1142,7 +1142,7 @@ export const UpdateProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(updateProductResponseOneAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(updateProductResponseOneAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }).and(zod.object({
@@ -1154,11 +1154,11 @@ export const UpdateProductResponse = zod.object({
   "conservation": zod.string().nullable(),
   "weight": zod.string().nullable(),
   "portions": zod.string().nullable(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(updateProductResponseTwoCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(updateProductResponseTwoCrossSellProductIdsMax).optional(),
   "crossSellProducts": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -1168,7 +1168,7 @@ export const UpdateProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -1176,29 +1176,29 @@ export const UpdateProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(updateProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneValueMin),
@@ -1207,12 +1207,12 @@ export const UpdateProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(updateProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(updateProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })).optional(),
   "variants": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "value": zod.string(),
   "sku": zod.string(),
@@ -1238,7 +1238,7 @@ export const listProductPromotionsResponseOneSavingsMin = 0;
 
 
 export const ListProductPromotionsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(listProductPromotionsResponseOneValueMin),
@@ -1247,7 +1247,7 @@ export const ListProductPromotionsResponseItem = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(listProductPromotionsResponseOneFinalPriceMin),
   "savings": zod.number().min(listProductPromotionsResponseOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }).and(zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
@@ -1275,7 +1275,7 @@ export const CreateProductPromotionBody = zod.object({
   "value": zod.number().min(createProductPromotionBodyValueMin),
   "startsAt": zod.coerce.date(),
   "endsAt": zod.coerce.date().describe('Must be later than startsAt.'),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 })
 
 export const createProductPromotionResponseOneValueMin = 0;
@@ -1287,7 +1287,7 @@ export const createProductPromotionResponseOneSavingsMin = 0;
 
 
 export const CreateProductPromotionResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(createProductPromotionResponseOneValueMin),
@@ -1296,7 +1296,7 @@ export const CreateProductPromotionResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(createProductPromotionResponseOneFinalPriceMin),
   "savings": zod.number().min(createProductPromotionResponseOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }).and(zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
@@ -1324,7 +1324,7 @@ export const UpdateProductPromotionBody = zod.object({
   "value": zod.number().min(updateProductPromotionBodyValueMin),
   "startsAt": zod.coerce.date(),
   "endsAt": zod.coerce.date().describe('Must be later than startsAt.'),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 })
 
 export const updateProductPromotionResponseOneValueMin = 0;
@@ -1336,7 +1336,7 @@ export const updateProductPromotionResponseOneSavingsMin = 0;
 
 
 export const UpdateProductPromotionResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(updateProductPromotionResponseOneValueMin),
@@ -1345,7 +1345,7 @@ export const UpdateProductPromotionResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(updateProductPromotionResponseOneFinalPriceMin),
   "savings": zod.number().min(updateProductPromotionResponseOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }).and(zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
@@ -1371,7 +1371,7 @@ export const cancelProductPromotionResponseOneSavingsMin = 0;
 
 
 export const CancelProductPromotionResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(cancelProductPromotionResponseOneValueMin),
@@ -1380,7 +1380,7 @@ export const CancelProductPromotionResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(cancelProductPromotionResponseOneFinalPriceMin),
   "savings": zod.number().min(cancelProductPromotionResponseOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }).and(zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
@@ -1391,13 +1391,13 @@ export const CancelProductPromotionResponse = zod.object({
 
 export const CreateCartSessionBody = zod.object({
   "cartId": zod.string().nullish(),
-  "branchId": zod.number().int()
+  "branchId": zod.int()
 })
 
 export const CreateCartSessionResponse = zod.object({
   "id": zod.string(),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -1438,15 +1438,15 @@ export const CreateCartSessionResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -1455,24 +1455,24 @@ export const CreateCartSessionResponse = zod.object({
   "active": zod.boolean()
 }),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitPrice": zod.number(),
   "listUnitPrice": zod.number().optional(),
   "lineTotal": zod.number(),
   "imageUrl": zod.string().nullish(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "promotionName": zod.string().nullish(),
   "savings": zod.number().optional()
 })),
   "subtotal": zod.number(),
-  "quantity": zod.number().int(),
-  "maxLeadTimeMinutes": zod.number().int()
+  "quantity": zod.int(),
+  "maxLeadTimeMinutes": zod.int()
 })
 
 
@@ -1483,7 +1483,7 @@ export const GetCartParams = zod.object({
 export const GetCartResponse = zod.object({
   "id": zod.string(),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -1524,15 +1524,15 @@ export const GetCartResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -1541,24 +1541,24 @@ export const GetCartResponse = zod.object({
   "active": zod.boolean()
 }),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitPrice": zod.number(),
   "listUnitPrice": zod.number().optional(),
   "lineTotal": zod.number(),
   "imageUrl": zod.string().nullish(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "promotionName": zod.string().nullish(),
   "savings": zod.number().optional()
 })),
   "subtotal": zod.number(),
-  "quantity": zod.number().int(),
-  "maxLeadTimeMinutes": zod.number().int()
+  "quantity": zod.int(),
+  "maxLeadTimeMinutes": zod.int()
 })
 
 
@@ -1570,12 +1570,12 @@ export const PreviewCartBranchParams = zod.object({
 })
 
 export const PreviewCartBranchBody = zod.object({
-  "branchId": zod.number().int()
+  "branchId": zod.int()
 })
 
 export const PreviewCartBranchResponse = zod.object({
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -1616,15 +1616,15 @@ export const PreviewCartBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -1633,22 +1633,22 @@ export const PreviewCartBranchResponse = zod.object({
   "active": zod.boolean()
 }),
   "items": zod.array(zod.object({
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "name": zod.string(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
+  "inventory": zod.int(),
   "price": zod.number(),
   "salePrice": zod.number().nullable()
 })),
   "unavailableItems": zod.array(zod.object({
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "name": zod.string(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
+  "inventory": zod.int(),
   "price": zod.number(),
   "salePrice": zod.number().nullable()
 }))
@@ -1663,15 +1663,15 @@ export const AddCartItemParams = zod.object({
 
 
 export const AddCartItemBody = zod.object({
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullish(),
-  "quantity": zod.number().int().min(1)
+  "productId": zod.int(),
+  "variantId": zod.int().nullish(),
+  "quantity": zod.int().min(1)
 })
 
 export const AddCartItemResponse = zod.object({
   "id": zod.string(),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -1712,15 +1712,15 @@ export const AddCartItemResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -1729,24 +1729,24 @@ export const AddCartItemResponse = zod.object({
   "active": zod.boolean()
 }),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitPrice": zod.number(),
   "listUnitPrice": zod.number().optional(),
   "lineTotal": zod.number(),
   "imageUrl": zod.string().nullish(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "promotionName": zod.string().nullish(),
   "savings": zod.number().optional()
 })),
   "subtotal": zod.number(),
-  "quantity": zod.number().int(),
-  "maxLeadTimeMinutes": zod.number().int()
+  "quantity": zod.int(),
+  "maxLeadTimeMinutes": zod.int()
 })
 
 
@@ -1759,13 +1759,13 @@ export const UpdateCartItemParams = zod.object({
 
 
 export const UpdateCartItemBody = zod.object({
-  "quantity": zod.number().int().min(1)
+  "quantity": zod.int().min(1)
 })
 
 export const UpdateCartItemResponse = zod.object({
   "id": zod.string(),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -1806,15 +1806,15 @@ export const UpdateCartItemResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -1823,24 +1823,24 @@ export const UpdateCartItemResponse = zod.object({
   "active": zod.boolean()
 }),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitPrice": zod.number(),
   "listUnitPrice": zod.number().optional(),
   "lineTotal": zod.number(),
   "imageUrl": zod.string().nullish(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "promotionName": zod.string().nullish(),
   "savings": zod.number().optional()
 })),
   "subtotal": zod.number(),
-  "quantity": zod.number().int(),
-  "maxLeadTimeMinutes": zod.number().int()
+  "quantity": zod.int(),
+  "maxLeadTimeMinutes": zod.int()
 })
 
 
@@ -1852,7 +1852,7 @@ export const DeleteCartItemParams = zod.object({
 export const DeleteCartItemResponse = zod.object({
   "id": zod.string(),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -1893,15 +1893,15 @@ export const DeleteCartItemResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -1910,29 +1910,29 @@ export const DeleteCartItemResponse = zod.object({
   "active": zod.boolean()
 }),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitPrice": zod.number(),
   "listUnitPrice": zod.number().optional(),
   "lineTotal": zod.number(),
   "imageUrl": zod.string().nullish(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "promotionName": zod.string().nullish(),
   "savings": zod.number().optional()
 })),
   "subtotal": zod.number(),
-  "quantity": zod.number().int(),
-  "maxLeadTimeMinutes": zod.number().int()
+  "quantity": zod.int(),
+  "maxLeadTimeMinutes": zod.int()
 })
 
 
 export const ValidateDeliveryBody = zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "latitude": zod.number(),
   "longitude": zod.number(),
   "subtotal": zod.number()
@@ -1961,7 +1961,7 @@ export const ListFulfillmentSlotsResponseItem = zod.object({
   "start": zod.coerce.date(),
   "end": zod.coerce.date(),
   "available": zod.boolean(),
-  "remainingCapacity": zod.number().int()
+  "remainingCapacity": zod.int()
 })
 export const ListFulfillmentSlotsResponse = zod.array(ListFulfillmentSlotsResponseItem)
 
@@ -1980,18 +1980,18 @@ export const PreviewFulfillmentResponse = zod.object({
   "slotAvailable": zod.boolean(),
   "slotReason": zod.string().nullable(),
   "items": zod.array(zod.object({
-  "cartItemId": zod.number().int(),
-  "productId": zod.number().int(),
+  "cartItemId": zod.int(),
+  "productId": zod.int(),
   "name": zod.string(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "available": zod.boolean(),
   "reason": zod.string().nullable()
 })),
   "unavailableItems": zod.array(zod.object({
-  "cartItemId": zod.number().int(),
-  "productId": zod.number().int(),
+  "cartItemId": zod.int(),
+  "productId": zod.int(),
   "name": zod.string(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "available": zod.boolean(),
   "reason": zod.string().nullable()
 }))
@@ -2025,7 +2025,7 @@ export const PreviewOrderBody = zod.object({
   "cartId": zod.string(),
   "fulfillmentMethod": zod.enum(['pickup', 'delivery']),
   "scheduledStart": zod.coerce.date(),
-  "customerEmail": zod.string().email(),
+  "customerEmail": zod.email(),
   "customerName": zod.string(),
   "customerPhone": zod.string(),
   "notes": zod.string().nullish(),
@@ -2048,19 +2048,19 @@ export const PreviewOrderBody = zod.object({
 
 export const PreviewOrderResponse = zod.object({
   "lines": zod.array(zod.object({
-  "productId": zod.number().int().nullish(),
-  "variantId": zod.number().int().nullish(),
+  "productId": zod.int().nullish(),
+  "variantId": zod.int().nullish(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullish(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
   "promotionDiscount": zod.number(),
   "manualLineItem": zod.boolean(),
   "available": zod.boolean(),
-  "inventory": zod.number().int().nullish(),
+  "inventory": zod.int().nullish(),
   "reason": zod.string().nullish()
 })),
   "subtotal": zod.number(),
@@ -2079,7 +2079,7 @@ export const CreateOrderBody = zod.object({
   "cartId": zod.string(),
   "fulfillmentMethod": zod.enum(['pickup', 'delivery']),
   "scheduledStart": zod.coerce.date(),
-  "customerEmail": zod.string().email(),
+  "customerEmail": zod.email(),
   "customerName": zod.string(),
   "customerPhone": zod.string(),
   "notes": zod.string().nullish(),
@@ -2113,6 +2113,8 @@ export const CreateOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2148,27 +2150,27 @@ export const CreateOrderResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -2242,6 +2244,8 @@ export const GetOrderDetailsResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2277,27 +2281,27 @@ export const GetOrderDetailsResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -2326,6 +2330,8 @@ export const GetGuestOrderDetailsResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2361,27 +2367,27 @@ export const GetGuestOrderDetailsResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -2496,7 +2502,7 @@ export const ListMyOrdersResponseItem = zod.object({
   "total": zod.number(),
   "createdAt": zod.coerce.date(),
   "scheduledStart": zod.coerce.date(),
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchName": zod.string().optional(),
   "customerName": zod.string(),
   "customerEmail": zod.string(),
@@ -2505,10 +2511,10 @@ export const ListMyOrdersResponseItem = zod.object({
   "paymentStatus": zod.string().optional(),
   "paymentMethod": zod.string().nullish(),
   "amountPaid": zod.number().optional(),
-  "itemCount": zod.number().int().optional(),
+  "itemCount": zod.int().optional(),
   "items": zod.array(zod.object({
   "name": zod.string(),
-  "quantity": zod.number().int()
+  "quantity": zod.int()
 })).optional()
 })
 export const ListMyOrdersResponse = zod.array(ListMyOrdersResponseItem)
@@ -2531,7 +2537,7 @@ export const ListAdminOrdersResponseItem = zod.object({
   "total": zod.number(),
   "createdAt": zod.coerce.date(),
   "scheduledStart": zod.coerce.date(),
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchName": zod.string().optional(),
   "customerName": zod.string(),
   "customerEmail": zod.string(),
@@ -2540,10 +2546,10 @@ export const ListAdminOrdersResponseItem = zod.object({
   "paymentStatus": zod.string().optional(),
   "paymentMethod": zod.string().nullish(),
   "amountPaid": zod.number().optional(),
-  "itemCount": zod.number().int().optional(),
+  "itemCount": zod.int().optional(),
   "items": zod.array(zod.object({
   "name": zod.string(),
-  "quantity": zod.number().int()
+  "quantity": zod.int()
 })).optional()
 })
 export const ListAdminOrdersResponse = zod.array(ListAdminOrdersResponseItem)
@@ -2559,7 +2565,7 @@ export const createAdminOrderBodyManualDiscountValueMin = 0;
 
 export const CreateAdminOrderBody = zod.object({
   "orderSource": zod.enum(['STOREFRONT', 'PHONE', 'WHATSAPP', 'POS', 'CORPORATE', 'ADMIN', 'OTHER']),
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "userId": zod.string().nullish(),
   "fulfillmentMethod": zod.enum(['pickup', 'delivery']),
   "scheduledStart": zod.coerce.date(),
@@ -2584,9 +2590,9 @@ export const CreateAdminOrderBody = zod.object({
   "productionNotes": zod.string().nullish(),
   "internalNotes": zod.string().nullish(),
   "lines": zod.array(zod.object({
-  "productId": zod.number().int().nullish(),
-  "variantId": zod.number().int().nullish(),
-  "quantity": zod.number().int().min(1),
+  "productId": zod.int().nullish(),
+  "variantId": zod.int().nullish(),
+  "quantity": zod.int().min(1),
   "manualLineItem": zod.boolean().default(createAdminOrderBodyLinesItemManualLineItemDefault),
   "description": zod.string().optional(),
   "unitPrice": zod.number().optional()
@@ -2623,6 +2629,8 @@ export const CreateAdminOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -2658,27 +2666,27 @@ export const CreateAdminOrderResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -2699,7 +2707,7 @@ export const previewAdminOrderBodyManualDiscountValueMin = 0;
 
 export const PreviewAdminOrderBody = zod.object({
   "orderSource": zod.enum(['STOREFRONT', 'PHONE', 'WHATSAPP', 'POS', 'CORPORATE', 'ADMIN', 'OTHER']),
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "userId": zod.string().nullish(),
   "fulfillmentMethod": zod.enum(['pickup', 'delivery']),
   "scheduledStart": zod.coerce.date(),
@@ -2724,9 +2732,9 @@ export const PreviewAdminOrderBody = zod.object({
   "productionNotes": zod.string().nullish(),
   "internalNotes": zod.string().nullish(),
   "lines": zod.array(zod.object({
-  "productId": zod.number().int().nullish(),
-  "variantId": zod.number().int().nullish(),
-  "quantity": zod.number().int().min(1),
+  "productId": zod.int().nullish(),
+  "variantId": zod.int().nullish(),
+  "quantity": zod.int().min(1),
   "manualLineItem": zod.boolean().default(previewAdminOrderBodyLinesItemManualLineItemDefault),
   "description": zod.string().optional(),
   "unitPrice": zod.number().optional()
@@ -2752,19 +2760,19 @@ export const PreviewAdminOrderBody = zod.object({
 
 export const PreviewAdminOrderResponse = zod.object({
   "lines": zod.array(zod.object({
-  "productId": zod.number().int().nullish(),
-  "variantId": zod.number().int().nullish(),
+  "productId": zod.int().nullish(),
+  "variantId": zod.int().nullish(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullish(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
   "promotionDiscount": zod.number(),
   "manualLineItem": zod.boolean(),
   "available": zod.boolean(),
-  "inventory": zod.number().int().nullish(),
+  "inventory": zod.int().nullish(),
   "reason": zod.string().nullish()
 })),
   "subtotal": zod.number(),
@@ -2792,14 +2800,14 @@ export const SearchAdminCustomersResponseItem = zod.object({
   "name": zod.string(),
   "email": zod.string(),
   "phone": zod.string().nullish(),
-  "orderCount": zod.number().int(),
+  "orderCount": zod.int(),
   "lastOrderAt": zod.coerce.date().nullish()
 })
 export const SearchAdminCustomersResponse = zod.array(SearchAdminCustomersResponseItem)
 
 
 export const ListAdminCouponsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "code": zod.string(),
   "name": zod.string(),
   "type": zod.enum(['percentage', 'amount']),
@@ -2807,8 +2815,8 @@ export const ListAdminCouponsResponseItem = zod.object({
   "active": zod.boolean(),
   "startsAt": zod.coerce.date().nullish(),
   "endsAt": zod.coerce.date().nullish(),
-  "maxRedemptions": zod.number().int().nullish(),
-  "redemptionCount": zod.number().int(),
+  "maxRedemptions": zod.int().nullish(),
+  "redemptionCount": zod.int(),
   "minSubtotal": zod.number().nullish()
 })
 export const ListAdminCouponsResponse = zod.array(ListAdminCouponsResponseItem)
@@ -2824,12 +2832,12 @@ export const CreateAdminCouponBody = zod.object({
   "active": zod.boolean().default(createAdminCouponBodyActiveDefault),
   "startsAt": zod.coerce.date().nullish(),
   "endsAt": zod.coerce.date().nullish(),
-  "maxRedemptions": zod.number().int().nullish(),
+  "maxRedemptions": zod.int().nullish(),
   "minSubtotal": zod.number().nullish()
 })
 
 export const CreateAdminCouponResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "code": zod.string(),
   "name": zod.string(),
   "type": zod.enum(['percentage', 'amount']),
@@ -2837,8 +2845,8 @@ export const CreateAdminCouponResponse = zod.object({
   "active": zod.boolean(),
   "startsAt": zod.coerce.date().nullish(),
   "endsAt": zod.coerce.date().nullish(),
-  "maxRedemptions": zod.number().int().nullish(),
-  "redemptionCount": zod.number().int(),
+  "maxRedemptions": zod.int().nullish(),
+  "redemptionCount": zod.int(),
   "minSubtotal": zod.number().nullish()
 })
 
@@ -2848,7 +2856,7 @@ export const ListAdminPaymentMethodsResponseItem = zod.object({
   "name": zod.string(),
   "provider": zod.string(),
   "enabled": zod.boolean(),
-  "sortOrder": zod.number().int(),
+  "sortOrder": zod.int(),
   "allowPickup": zod.boolean(),
   "allowDelivery": zod.boolean(),
   "configurationStatus": zod.enum(['configured', 'not_configured']),
@@ -2868,7 +2876,7 @@ export const UpdateAdminPaymentMethodBody = zod.object({
   "allowDelivery": zod.boolean().optional(),
   "customerLabel": zod.string().optional(),
   "customerDescription": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional()
+  "sortOrder": zod.int().optional()
 })
 
 export const UpdateAdminPaymentMethodResponse = zod.object({
@@ -2876,7 +2884,7 @@ export const UpdateAdminPaymentMethodResponse = zod.object({
   "name": zod.string(),
   "provider": zod.string(),
   "enabled": zod.boolean(),
-  "sortOrder": zod.number().int(),
+  "sortOrder": zod.int(),
   "allowPickup": zod.boolean(),
   "allowDelivery": zod.boolean(),
   "configurationStatus": zod.enum(['configured', 'not_configured']),
@@ -2897,7 +2905,16 @@ export const GetAdminPaymentProviderResponse = zod.object({
   "publicKeyMasked": zod.string().nullish(),
   "accessTokenConfigured": zod.boolean(),
   "webhookSecretConfigured": zod.boolean(),
-  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional()
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional(),
+  "effectiveSource": zod.enum(['none', 'replit_secrets', 'admin']).optional(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']).optional(),
+  "environmentExplicit": zod.boolean().optional(),
+  "conflict": zod.string().nullish(),
+  "legacyDbSettingsIgnored": zod.boolean().optional(),
+  "legacyDbSandbox": zod.boolean().nullish(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch']).optional(),
+  "productionLiveReady": zod.boolean().optional(),
+  "productionBlockReason": zod.string().nullish()
 })
 
 
@@ -2920,7 +2937,59 @@ export const UpdateAdminPaymentProviderResponse = zod.object({
   "publicKeyMasked": zod.string().nullish(),
   "accessTokenConfigured": zod.boolean(),
   "webhookSecretConfigured": zod.boolean(),
-  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional()
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional(),
+  "effectiveSource": zod.enum(['none', 'replit_secrets', 'admin']).optional(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']).optional(),
+  "environmentExplicit": zod.boolean().optional(),
+  "conflict": zod.string().nullish(),
+  "legacyDbSettingsIgnored": zod.boolean().optional(),
+  "legacyDbSandbox": zod.boolean().nullish(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch']).optional(),
+  "productionLiveReady": zod.boolean().optional(),
+  "productionBlockReason": zod.string().nullish()
+})
+
+
+export const ClearAdminPaymentProviderParams = zod.object({
+  "provider": zod.coerce.string()
+})
+
+export const ClearAdminPaymentProviderResponse = zod.object({
+  "provider": zod.string(),
+  "sandbox": zod.boolean(),
+  "sandboxLocked": zod.boolean(),
+  "configured": zod.boolean(),
+  "publicKeyMasked": zod.string().nullish(),
+  "accessTokenConfigured": zod.boolean(),
+  "webhookSecretConfigured": zod.boolean(),
+  "credentialSource": zod.enum(['none', 'replit_secrets', 'admin', 'mixed']).optional(),
+  "effectiveSource": zod.enum(['none', 'replit_secrets', 'admin']).optional(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']).optional(),
+  "environmentExplicit": zod.boolean().optional(),
+  "conflict": zod.string().nullish(),
+  "legacyDbSettingsIgnored": zod.boolean().optional(),
+  "legacyDbSandbox": zod.boolean().nullish(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch']).optional(),
+  "productionLiveReady": zod.boolean().optional(),
+  "productionBlockReason": zod.string().nullish()
+})
+
+
+export const VerifyAdminPaymentProviderParams = zod.object({
+  "provider": zod.coerce.string()
+})
+
+export const VerifyAdminPaymentProviderResponse = zod.object({
+  "ok": zod.boolean(),
+  "provider": zod.string(),
+  "environment": zod.enum(['sandbox', 'live', 'conflict']),
+  "host": zod.string(),
+  "oauthStatus": zod.enum(['untested', 'verified', 'mismatch', 'error']),
+  "webhookIdConfigured": zod.boolean(),
+  "productionLiveReady": zod.boolean(),
+  "productionBlockReason": zod.string().nullish(),
+  "errorCode": zod.string().nullish(),
+  "message": zod.string()
 })
 
 
@@ -2934,7 +3003,7 @@ export const listAdminBranchesResponseTwoPickupSlotIntervalMinutesMin = 5;
 
 
 export const ListAdminBranchesResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -2975,15 +3044,15 @@ export const ListAdminBranchesResponseItem = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -3014,12 +3083,12 @@ export const ListAdminBranchesResponseItem = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -3047,10 +3116,10 @@ export const ListAdminBranchesResponseItem = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3058,19 +3127,19 @@ export const ListAdminBranchesResponseItem = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -3078,10 +3147,10 @@ export const ListAdminBranchesResponseItem = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(listAdminBranchesResponseTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(listAdminBranchesResponseTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(listAdminBranchesResponseTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(listAdminBranchesResponseTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(listAdminBranchesResponseTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(listAdminBranchesResponseTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -3091,29 +3160,29 @@ export const ListAdminBranchesResponseItem = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3157,12 +3226,12 @@ export const CreateAdminBranchBody = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullish(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -3190,10 +3259,10 @@ export const CreateAdminBranchBody = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3201,19 +3270,19 @@ export const CreateAdminBranchBody = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean().optional(),
@@ -3221,10 +3290,10 @@ export const CreateAdminBranchBody = zod.object({
   "deliveryRadiusKm": zod.number().nullish(),
   "minimumOrder": zod.number().nullish(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(createAdminBranchBodyOnePreparationTimeMinutesMin).optional(),
-  "deliveryTimeMinutes": zod.number().int().min(createAdminBranchBodyOneDeliveryTimeMinutesMin).optional(),
-  "pickupSlotIntervalMinutes": zod.number().int().min(createAdminBranchBodyOnePickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(createAdminBranchBodyOnePreparationTimeMinutesMin).optional(),
+  "deliveryTimeMinutes": zod.int().min(createAdminBranchBodyOneDeliveryTimeMinutesMin).optional(),
+  "pickupSlotIntervalMinutes": zod.int().min(createAdminBranchBodyOnePickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -3232,9 +3301,9 @@ export const CreateAdminBranchBody = zod.object({
   "ogImageUrl": zod.string().nullish(),
   "status": zod.enum(['active', 'inactive', 'archived']).optional(),
   "active": zod.boolean().optional()
-}).and(zod.object({
+}).and(zod.looseObject({
 
-}).passthrough())
+}))
 
 export const createAdminBranchResponseTwoPreparationTimeMinutesMin = 0;
 
@@ -3246,7 +3315,7 @@ export const createAdminBranchResponseTwoPickupSlotIntervalMinutesMin = 5;
 
 
 export const CreateAdminBranchResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -3287,15 +3356,15 @@ export const CreateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -3326,12 +3395,12 @@ export const CreateAdminBranchResponse = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -3359,10 +3428,10 @@ export const CreateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3370,19 +3439,19 @@ export const CreateAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -3390,10 +3459,10 @@ export const CreateAdminBranchResponse = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(createAdminBranchResponseTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(createAdminBranchResponseTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(createAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(createAdminBranchResponseTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(createAdminBranchResponseTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(createAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -3403,29 +3472,29 @@ export const CreateAdminBranchResponse = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3453,7 +3522,7 @@ export const getAdminBranchResponseBranchTwoPickupSlotIntervalMinutesMin = 5;
 
 export const GetAdminBranchResponse = zod.object({
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -3494,15 +3563,15 @@ export const GetAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -3533,12 +3602,12 @@ export const GetAdminBranchResponse = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -3566,10 +3635,10 @@ export const GetAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3577,19 +3646,19 @@ export const GetAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -3597,10 +3666,10 @@ export const GetAdminBranchResponse = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(getAdminBranchResponseBranchTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(getAdminBranchResponseBranchTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(getAdminBranchResponseBranchTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(getAdminBranchResponseBranchTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(getAdminBranchResponseBranchTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(getAdminBranchResponseBranchTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -3610,29 +3679,29 @@ export const GetAdminBranchResponse = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3640,12 +3709,12 @@ export const GetAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional()
 })),
-  "general": zod.object({
+  "general": zod.looseObject({
 
-}).passthrough(),
-  "contact": zod.object({
+}),
+  "contact": zod.looseObject({
 
-}).passthrough(),
+}),
   "hours": zod.array(zod.object({
   "day": zod.string(),
   "label": zod.string(),
@@ -3653,10 +3722,10 @@ export const GetAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3664,46 +3733,46 @@ export const GetAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
-  "products": zod.array(zod.object({
+  "products": zod.array(zod.looseObject({
 
-}).passthrough()),
-  "inventory": zod.array(zod.object({
+})),
+  "inventory": zod.array(zod.looseObject({
 
-}).passthrough()),
-  "orders": zod.array(zod.object({
+})),
+  "orders": zod.array(zod.looseObject({
 
-}).passthrough()),
-  "alerts": zod.array(zod.object({
+})),
+  "alerts": zod.array(zod.looseObject({
 
-}).passthrough()),
-  "notificationSettings": zod.object({
+})),
+  "notificationSettings": zod.looseObject({
 
-}).passthrough(),
-  "summary": zod.object({
+}),
+  "summary": zod.looseObject({
 
-}).passthrough().optional(),
-  "team": zod.array(zod.object({
+}).optional(),
+  "team": zod.array(zod.looseObject({
 
-}).passthrough()).optional(),
-  "audit": zod.array(zod.object({
+})).optional(),
+  "audit": zod.array(zod.looseObject({
 
-}).passthrough()).optional(),
-  "futureOrdersCount": zod.number().int().optional()
+})).optional(),
+  "futureOrdersCount": zod.int().optional()
 })
 
 
@@ -3744,12 +3813,12 @@ export const UpdateAdminBranchBody = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullish(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email().optional(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email().optional(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -3777,10 +3846,10 @@ export const UpdateAdminBranchBody = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3788,19 +3857,19 @@ export const UpdateAdminBranchBody = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean().optional(),
@@ -3808,10 +3877,10 @@ export const UpdateAdminBranchBody = zod.object({
   "deliveryRadiusKm": zod.number().nullish(),
   "minimumOrder": zod.number().nullish(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(updateAdminBranchBodyPreparationTimeMinutesMin).optional(),
-  "deliveryTimeMinutes": zod.number().int().min(updateAdminBranchBodyDeliveryTimeMinutesMin).optional(),
-  "pickupSlotIntervalMinutes": zod.number().int().min(updateAdminBranchBodyPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(updateAdminBranchBodyPreparationTimeMinutesMin).optional(),
+  "deliveryTimeMinutes": zod.int().min(updateAdminBranchBodyDeliveryTimeMinutesMin).optional(),
+  "pickupSlotIntervalMinutes": zod.int().min(updateAdminBranchBodyPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -3831,7 +3900,7 @@ export const updateAdminBranchResponseTwoPickupSlotIntervalMinutesMin = 5;
 
 
 export const UpdateAdminBranchResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -3872,15 +3941,15 @@ export const UpdateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -3911,12 +3980,12 @@ export const UpdateAdminBranchResponse = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -3944,10 +4013,10 @@ export const UpdateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -3955,19 +4024,19 @@ export const UpdateAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -3975,10 +4044,10 @@ export const UpdateAdminBranchResponse = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(updateAdminBranchResponseTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(updateAdminBranchResponseTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(updateAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(updateAdminBranchResponseTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(updateAdminBranchResponseTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(updateAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -3988,29 +4057,29 @@ export const UpdateAdminBranchResponse = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4045,7 +4114,7 @@ export const deactivateAdminBranchResponseTwoPickupSlotIntervalMinutesMin = 5;
 
 
 export const DeactivateAdminBranchResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -4086,15 +4155,15 @@ export const DeactivateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -4125,12 +4194,12 @@ export const DeactivateAdminBranchResponse = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -4158,10 +4227,10 @@ export const DeactivateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4169,19 +4238,19 @@ export const DeactivateAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -4189,10 +4258,10 @@ export const DeactivateAdminBranchResponse = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(deactivateAdminBranchResponseTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(deactivateAdminBranchResponseTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(deactivateAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(deactivateAdminBranchResponseTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(deactivateAdminBranchResponseTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(deactivateAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -4202,29 +4271,29 @@ export const DeactivateAdminBranchResponse = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4248,7 +4317,7 @@ export const archiveAdminBranchResponseTwoPickupSlotIntervalMinutesMin = 5;
 
 
 export const ArchiveAdminBranchResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -4289,15 +4358,15 @@ export const ArchiveAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -4328,12 +4397,12 @@ export const ArchiveAdminBranchResponse = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -4361,10 +4430,10 @@ export const ArchiveAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4372,19 +4441,19 @@ export const ArchiveAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -4392,10 +4461,10 @@ export const ArchiveAdminBranchResponse = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(archiveAdminBranchResponseTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(archiveAdminBranchResponseTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(archiveAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(archiveAdminBranchResponseTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(archiveAdminBranchResponseTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(archiveAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -4405,29 +4474,29 @@ export const ArchiveAdminBranchResponse = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4469,7 +4538,7 @@ export const duplicateAdminBranchResponseTwoPickupSlotIntervalMinutesMin = 5;
 
 
 export const DuplicateAdminBranchResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -4510,15 +4579,15 @@ export const DuplicateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -4549,12 +4618,12 @@ export const DuplicateAdminBranchResponse = zod.object({
   "secondaryPhone": zod.string().nullish(),
   "whatsapp": zod.string().nullable(),
   "whatsappDefaultMessage": zod.string().nullish(),
-  "email": zod.string().email(),
-  "ordersEmail": zod.string().email().nullish(),
-  "reservationsEmail": zod.string().email().nullish(),
-  "adminEmail": zod.string().email().nullish(),
+  "email": zod.email(),
+  "ordersEmail": zod.email().nullish(),
+  "reservationsEmail": zod.email().nullish(),
+  "adminEmail": zod.email().nullish(),
   "managerName": zod.string().nullish(),
-  "managerEmail": zod.string().email().nullish(),
+  "managerEmail": zod.email().nullish(),
   "managerPhone": zod.string().nullish(),
   "notificationPreferences": zod.object({
   "email": zod.boolean().optional(),
@@ -4582,10 +4651,10 @@ export const DuplicateAdminBranchResponse = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4593,19 +4662,19 @@ export const DuplicateAdminBranchResponse = zod.object({
   "label": zod.string().nullish()
 })).optional(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "pickupAvailable": zod.boolean(),
@@ -4613,10 +4682,10 @@ export const DuplicateAdminBranchResponse = zod.object({
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int().min(duplicateAdminBranchResponseTwoPreparationTimeMinutesMin),
-  "deliveryTimeMinutes": zod.number().int().min(duplicateAdminBranchResponseTwoDeliveryTimeMinutesMin),
-  "pickupSlotIntervalMinutes": zod.number().int().min(duplicateAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
-  "pickupSlotCapacity": zod.number().int().min(1).optional(),
+  "preparationTimeMinutes": zod.int().min(duplicateAdminBranchResponseTwoPreparationTimeMinutesMin),
+  "deliveryTimeMinutes": zod.int().min(duplicateAdminBranchResponseTwoDeliveryTimeMinutesMin),
+  "pickupSlotIntervalMinutes": zod.int().min(duplicateAdminBranchResponseTwoPickupSlotIntervalMinutesMin).optional(),
+  "pickupSlotCapacity": zod.int().min(1).optional(),
   "deliveryFee": zod.number().optional(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
@@ -4626,29 +4695,29 @@ export const DuplicateAdminBranchResponse = zod.object({
   "active": zod.boolean()
 })).and(zod.object({
   "whatsappUrl": zod.string().nullish(),
-  "ordersToday": zod.number().int().optional(),
-  "alertsOpen": zod.number().int().optional(),
-  "primaryResponsible": zod.object({
+  "ordersToday": zod.int().optional(),
+  "alertsOpen": zod.int().optional(),
+  "primaryResponsible": zod.looseObject({
 
-}).passthrough().nullish(),
+}).nullish(),
   "links": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "type": zod.string(),
   "label": zod.string(),
   "url": zod.string(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "images": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "url": zod.string(),
   "type": zod.enum(['hero', 'gallery', 'logo', 'card']),
   "alt": zod.string().nullish(),
-  "sortOrder": zod.number().int().optional(),
+  "sortOrder": zod.int().optional(),
   "active": zod.boolean().optional()
 })).optional(),
   "specialHours": zod.array(zod.object({
-  "id": zod.number().int().optional(),
+  "id": zod.int().optional(),
   "date": zod.string(),
   "openTime": zod.string().nullish(),
   "closeTime": zod.string().nullish(),
@@ -4662,9 +4731,9 @@ export const ListBranchAuditParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
-export const ListBranchAuditResponseItem = zod.object({
+export const ListBranchAuditResponseItem = zod.looseObject({
 
-}).passthrough()
+})
 export const ListBranchAuditResponse = zod.array(ListBranchAuditResponseItem)
 
 
@@ -4684,11 +4753,11 @@ export const listAdminInventoryResponseProductAvailabilityItemPromotionOneSaving
 
 
 export const ListAdminInventoryResponseItem = zod.object({
-  "branchProduct": zod.object({
+  "branchProduct": zod.looseObject({
 
-}).passthrough(),
+}),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -4729,15 +4798,15 @@ export const ListAdminInventoryResponseItem = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -4746,7 +4815,7 @@ export const ListAdminInventoryResponseItem = zod.object({
   "active": zod.boolean()
 }),
   "product": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -4756,7 +4825,7 @@ export const ListAdminInventoryResponseItem = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -4764,29 +4833,29 @@ export const ListAdminInventoryResponseItem = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(listAdminInventoryResponseProductAvailabilityItemPromotionOneValueMin),
@@ -4795,23 +4864,23 @@ export const ListAdminInventoryResponseItem = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(listAdminInventoryResponseProductAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(listAdminInventoryResponseProductAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }),
-  "reservedStock": zod.number().int(),
-  "availableStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "reservedStock": zod.int(),
+  "availableStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
-  "openAlertCount": zod.number().int().optional(),
+  "openAlertCount": zod.int().optional(),
   "inventoryStatus": zod.enum(['NORMAL', 'LOW_STOCK', 'CRITICAL_STOCK', 'OUT_OF_STOCK']).optional()
 })
 export const ListAdminInventoryResponse = zod.array(ListAdminInventoryResponseItem)
 
 
-export const GetInventoryMatrixResponseItem = zod.object({
+export const GetInventoryMatrixResponseItem = zod.looseObject({
 
-}).passthrough()
+})
 export const GetInventoryMatrixResponse = zod.array(GetInventoryMatrixResponseItem)
 
 
@@ -4820,23 +4889,23 @@ export const updateAdminInventoryBodyQuantityMin = 0;
 
 
 export const UpdateAdminInventoryBody = zod.object({
-  "branchProductId": zod.number().int().optional(),
-  "branchId": zod.number().int().optional(),
-  "productId": zod.number().int().optional(),
-  "quantity": zod.number().int().min(updateAdminInventoryBodyQuantityMin).optional(),
-  "delta": zod.number().int().optional(),
+  "branchProductId": zod.int().optional(),
+  "branchId": zod.int().optional(),
+  "productId": zod.int().optional(),
+  "quantity": zod.int().min(updateAdminInventoryBodyQuantityMin).optional(),
+  "delta": zod.int().optional(),
   "reason": zod.string(),
   "reference": zod.string().optional()
 })
 
-export const UpdateAdminInventoryResponse = zod.object({
+export const UpdateAdminInventoryResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
-export const ListInventoryMovementsResponseItem = zod.object({
+export const ListInventoryMovementsResponseItem = zod.looseObject({
 
-}).passthrough()
+})
 export const ListInventoryMovementsResponse = zod.array(ListInventoryMovementsResponseItem)
 
 
@@ -4861,11 +4930,11 @@ export const listInventoryAlertsResponseProductAvailabilityItemPromotionOneSavin
 
 
 export const ListInventoryAlertsResponseItem = zod.object({
-  "alert": zod.object({
+  "alert": zod.looseObject({
 
-}).passthrough(),
+}),
   "branch": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "shortName": zod.string(),
@@ -4906,15 +4975,15 @@ export const ListInventoryAlertsResponseItem = zod.object({
   "close": zod.string(),
   "closed": zod.boolean(),
   "date": zod.string().optional(),
-  "slotOrder": zod.number().int().optional()
+  "slotOrder": zod.int().optional()
 })),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
   "deliveryRadiusKm": zod.number().nullable(),
   "minimumOrder": zod.number().nullable(),
   "freeDeliveryFrom": zod.number().nullish(),
-  "preparationTimeMinutes": zod.number().int(),
-  "deliveryTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
+  "deliveryTimeMinutes": zod.int(),
   "featured": zod.boolean().optional(),
   "seoTitle": zod.string().nullish(),
   "metaDescription": zod.string().nullish(),
@@ -4923,7 +4992,7 @@ export const ListInventoryAlertsResponseItem = zod.object({
   "active": zod.boolean()
 }),
   "product": zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -4933,7 +5002,7 @@ export const ListInventoryAlertsResponseItem = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -4941,29 +5010,29 @@ export const ListInventoryAlertsResponseItem = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(listInventoryAlertsResponseProductAvailabilityItemPromotionOneValueMin),
@@ -4972,7 +5041,7 @@ export const ListInventoryAlertsResponseItem = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(listInventoryAlertsResponseProductAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(listInventoryAlertsResponseProductAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })
@@ -4981,18 +5050,18 @@ export const ListInventoryAlertsResponse = zod.array(ListInventoryAlertsResponse
 
 
 export const CreateInventoryAlertBody = zod.object({
-  "productId": zod.number().int().optional(),
-  "productIds": zod.array(zod.number().int()).optional(),
-  "branchId": zod.number().int(),
+  "productId": zod.int().optional(),
+  "productIds": zod.array(zod.int()).optional(),
+  "branchId": zod.int(),
   "type": zod.enum(['INVENTORY_REVIEW', 'RESTOCK_REQUEST', 'INVENTORY_MISMATCH', 'CUSTOM', 'LOW_STOCK', 'CRITICAL_STOCK', 'OUT_OF_STOCK']),
   "priority": zod.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
   "message": zod.string(),
   "assignedUserId": zod.string().nullish()
 })
 
-export const CreateInventoryAlertResponse = zod.object({
+export const CreateInventoryAlertResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const UpdateInventoryAlertParams = zod.object({
@@ -5006,18 +5075,18 @@ export const UpdateInventoryAlertBody = zod.object({
   "resolutionNote": zod.string().nullish()
 })
 
-export const UpdateInventoryAlertResponse = zod.object({
+export const UpdateInventoryAlertResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const ListInventoryAlertEventsParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
-export const ListInventoryAlertEventsResponse = zod.object({
+export const ListInventoryAlertEventsResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const PreviewInventoryImportBody = zod.object({
@@ -5027,12 +5096,12 @@ export const PreviewInventoryImportBody = zod.object({
 })
 
 export const PreviewInventoryImportResponse = zod.object({
-  "rows": zod.array(zod.object({
+  "rows": zod.array(zod.looseObject({
 
-}).passthrough()),
-  "errors": zod.array(zod.object({
+})),
+  "errors": zod.array(zod.looseObject({
 
-}).passthrough()),
+})),
   "valid": zod.boolean()
 })
 
@@ -5044,10 +5113,10 @@ export const ImportInventoryBody = zod.object({
 })
 
 export const ImportInventoryResponse = zod.object({
-  "imported": zod.number().int(),
-  "errors": zod.array(zod.object({
+  "imported": zod.int(),
+  "errors": zod.array(zod.looseObject({
 
-}).passthrough()),
+})),
   "jobId": zod.string().optional()
 })
 
@@ -5067,14 +5136,14 @@ export const PreviewProductImportBody = zod.object({
 
 export const PreviewProductImportResponse = zod.object({
   "rows": zod.array(zod.object({
-  "row": zod.number().int(),
+  "row": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "branchCode": zod.string(),
   "action": zod.enum(['new', 'update'])
 })),
   "errors": zod.array(zod.object({
-  "row": zod.number().int(),
+  "row": zod.int(),
   "message": zod.string()
 })),
   "valid": zod.boolean()
@@ -5095,11 +5164,11 @@ export const ImportProductsBody = zod.object({
 })
 
 export const ImportProductsResponse = zod.object({
-  "imported": zod.number().int(),
-  "created": zod.number().int(),
-  "updated": zod.number().int(),
+  "imported": zod.int(),
+  "created": zod.int(),
+  "updated": zod.int(),
   "errors": zod.array(zod.object({
-  "row": zod.number().int(),
+  "row": zod.int(),
   "message": zod.string()
 })),
   "jobId": zod.string().optional()
@@ -5112,7 +5181,7 @@ export const exportProductsBodyReimportableDefault = true;
 export const ExportProductsBody = zod.object({
   "search": zod.string().optional(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "ids": zod.array(zod.number().int()).optional(),
+  "ids": zod.array(zod.int()).optional(),
   "format": zod.enum(['csv', 'xlsx']).default(exportProductsBodyFormatDefault),
   "reimportable": zod.boolean().default(exportProductsBodyReimportableDefault),
   "columns": zod.array(zod.string()).optional()
@@ -5136,31 +5205,31 @@ export const bulkUpdateProductsBodyPromotionValueMin = 0;
 
 
 export const BulkUpdateProductsBody = zod.object({
-  "ids": zod.array(zod.number().int()).min(1),
+  "ids": zod.array(zod.int()).min(1),
   "action": zod.enum(['set_status', 'set_category', 'add_categories', 'remove_categories', 'replace_categories', 'add_tags', 'remove_tags', 'replace_tags', 'assign_branch', 'unassign_branch', 'set_min_stock', 'set_price', 'set_featured', 'archive', 'create_promotion', 'cancel_promotions', 'add_cross_sell', 'replace_cross_sell']),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "categoryId": zod.number().int().optional(),
-  "categoryIds": zod.array(zod.number().int()).optional(),
+  "categoryId": zod.int().optional(),
+  "categoryIds": zod.array(zod.int()).optional(),
   "tagNames": zod.array(zod.string()).optional(),
-  "branchId": zod.number().int().optional(),
-  "minStock": zod.number().int().min(bulkUpdateProductsBodyMinStockMin).optional(),
+  "branchId": zod.int().optional(),
+  "minStock": zod.int().min(bulkUpdateProductsBodyMinStockMin).optional(),
   "price": zod.number().optional(),
   "featured": zod.boolean().optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(bulkUpdateProductsBodyCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(bulkUpdateProductsBodyCrossSellProductIdsMax).optional(),
   "promotion": zod.object({
   "name": zod.string().min(1),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(bulkUpdateProductsBodyPromotionValueMin),
   "startsAt": zod.coerce.date(),
   "endsAt": zod.coerce.date().describe('Must be later than startsAt.'),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }).optional()
 })
 
 export const BulkUpdateProductsResponse = zod.object({
-  "updated": zod.number().int(),
+  "updated": zod.int(),
   "errors": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "message": zod.string()
 }))
 })
@@ -5187,7 +5256,7 @@ export const duplicateProductResponseTwoCrossSellProductsItemAvailabilityItemPro
 
 
 export const DuplicateProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -5197,7 +5266,7 @@ export const DuplicateProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -5205,29 +5274,29 @@ export const DuplicateProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(duplicateProductResponseOneAvailabilityItemPromotionOneValueMin),
@@ -5236,7 +5305,7 @@ export const DuplicateProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(duplicateProductResponseOneAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(duplicateProductResponseOneAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 }).and(zod.object({
@@ -5248,11 +5317,11 @@ export const DuplicateProductResponse = zod.object({
   "conservation": zod.string().nullable(),
   "weight": zod.string().nullable(),
   "portions": zod.string().nullable(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "status": zod.enum(['draft', 'active', 'inactive']).optional(),
-  "crossSellProductIds": zod.array(zod.number().int()).max(duplicateProductResponseTwoCrossSellProductIdsMax).optional(),
+  "crossSellProductIds": zod.array(zod.int()).max(duplicateProductResponseTwoCrossSellProductIdsMax).optional(),
   "crossSellProducts": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "sku": zod.string(),
   "name": zod.string(),
   "slug": zod.string(),
@@ -5262,7 +5331,7 @@ export const DuplicateProductResponse = zod.object({
   "categoryName": zod.string(),
   "categorySlug": zod.string(),
   "categories": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "slug": zod.string(),
   "isPrimary": zod.boolean()
@@ -5270,29 +5339,29 @@ export const DuplicateProductResponse = zod.object({
   "imageUrl": zod.string().nullable(),
   "featured": zod.boolean(),
   "seasonal": zod.boolean(),
-  "minimumLeadTimeHours": zod.number().int(),
+  "minimumLeadTimeHours": zod.int(),
   "availability": zod.array(zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchSlug": zod.string(),
   "branchName": zod.string(),
   "available": zod.boolean(),
-  "inventory": zod.number().int(),
-  "minStock": zod.number().int().optional(),
-  "criticalStock": zod.number().int().nullish(),
+  "inventory": zod.int(),
+  "minStock": zod.int().optional(),
+  "criticalStock": zod.int().nullish(),
   "autoAlertEnabled": zod.boolean().optional(),
   "alertState": zod.string().optional(),
   "price": zod.number(),
   "salePrice": zod.number().nullable(),
-  "preparationTimeMinutes": zod.number().int(),
+  "preparationTimeMinutes": zod.int(),
   "pickupAvailable": zod.boolean(),
   "deliveryAvailable": zod.boolean(),
-  "physicalStock": zod.number().int().optional(),
-  "reservedStock": zod.number().int().optional(),
-  "availableStock": zod.number().int().optional(),
+  "physicalStock": zod.int().optional(),
+  "reservedStock": zod.int().optional(),
+  "availableStock": zod.int().optional(),
   "priceOverride": zod.number().nullish(),
   "salePriceOverride": zod.number().nullish(),
   "promotion": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "type": zod.enum(['fixed', 'percentage', 'amount']),
   "value": zod.number().min(duplicateProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneValueMin),
@@ -5301,12 +5370,12 @@ export const DuplicateProductResponse = zod.object({
   "status": zod.enum(['scheduled', 'active', 'finished', 'cancelled']),
   "finalPrice": zod.number().min(duplicateProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneFinalPriceMin),
   "savings": zod.number().min(duplicateProductResponseTwoCrossSellProductsItemAvailabilityItemPromotionOneSavingsMin),
-  "branchIds": zod.array(zod.number().int())
+  "branchIds": zod.array(zod.int())
 }),zod.null()])
 }))
 })).optional(),
   "variants": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "value": zod.string(),
   "sku": zod.string(),
@@ -5325,12 +5394,12 @@ export const ListImportJobsResponseItem = zod.object({
   "type": zod.enum(['product', 'inventory']),
   "filename": zod.string().nullable(),
   "status": zod.enum(['pending', 'running', 'completed', 'failed']),
-  "createdCount": zod.number().int(),
-  "updatedCount": zod.number().int(),
-  "errorCount": zod.number().int(),
-  "errorLog": zod.array(zod.object({
+  "createdCount": zod.int(),
+  "updatedCount": zod.int(),
+  "errorCount": zod.int(),
+  "errorLog": zod.array(zod.looseObject({
 
-}).passthrough()),
+})),
   "createdAt": zod.coerce.date(),
   "completedAt": zod.coerce.date().nullable(),
   "userId": zod.string().nullable()
@@ -5347,12 +5416,12 @@ export const GetImportJobResponse = zod.object({
   "type": zod.enum(['product', 'inventory']),
   "filename": zod.string().nullable(),
   "status": zod.enum(['pending', 'running', 'completed', 'failed']),
-  "createdCount": zod.number().int(),
-  "updatedCount": zod.number().int(),
-  "errorCount": zod.number().int(),
-  "errorLog": zod.array(zod.object({
+  "createdCount": zod.int(),
+  "updatedCount": zod.int(),
+  "errorCount": zod.int(),
+  "errorLog": zod.array(zod.looseObject({
 
-}).passthrough()),
+})),
   "createdAt": zod.coerce.date(),
   "completedAt": zod.coerce.date().nullable(),
   "userId": zod.string().nullable()
@@ -5376,6 +5445,8 @@ export const GetAdminOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -5411,27 +5482,27 @@ export const GetAdminOrderResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -5461,9 +5532,9 @@ export const UpdateAdminOrderBody = zod.object({
   "productionNotes": zod.string().nullish(),
   "internalNotes": zod.string().nullish(),
   "lines": zod.array(zod.object({
-  "productId": zod.number().int().nullish(),
-  "variantId": zod.number().int().nullish(),
-  "quantity": zod.number().int().min(1),
+  "productId": zod.int().nullish(),
+  "variantId": zod.int().nullish(),
+  "quantity": zod.int().min(1),
   "manualLineItem": zod.boolean().default(updateAdminOrderBodyLinesItemManualLineItemDefault),
   "description": zod.string().optional(),
   "unitPrice": zod.number().optional()
@@ -5483,6 +5554,8 @@ export const UpdateAdminOrderResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -5518,27 +5591,27 @@ export const UpdateAdminOrderResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -5576,6 +5649,8 @@ export const RecordAdminOrderPaymentResponse = zod.object({
   "providerPaymentId": zod.string().nullish(),
   "paymentNote": zod.string().nullish(),
   "paymentLinkUrl": zod.string().nullish(),
+  "paymentEnvironment": zod.union([zod.literal('sandbox'),zod.literal('live'),zod.literal(null)]).nullish(),
+  "paymentLinkIsSandbox": zod.boolean().optional(),
   "amountPaid": zod.number().optional(),
   "paidAt": zod.coerce.date().nullish(),
   "paidByUserId": zod.string().nullish(),
@@ -5611,27 +5686,27 @@ export const RecordAdminOrderPaymentResponse = zod.object({
   "total": zod.number(),
   "availabilityOverride": zod.boolean().optional(),
   "overrideReason": zod.string().nullish(),
-  "branchId": zod.number().int().optional(),
+  "branchId": zod.int().optional(),
   "branchName": zod.string().optional(),
   "createdByUserId": zod.string().nullish(),
   "createdAt": zod.coerce.date().optional(),
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "productId": zod.number().int().nullable(),
-  "variantId": zod.number().int().nullable(),
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "variantId": zod.int().nullable(),
   "sku": zod.string(),
   "name": zod.string(),
   "variantLabel": zod.string().nullable(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "listUnitPrice": zod.number().nullish(),
   "unitPrice": zod.number(),
   "lineTotal": zod.number(),
-  "promotionId": zod.number().int().nullish(),
+  "promotionId": zod.int().nullish(),
   "manualLineItem": zod.boolean().optional(),
   "imageUrl": zod.string().nullish()
 })),
   "audit": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "action": zod.string(),
   "reason": zod.string().nullish(),
   "actorUserId": zod.string().nullish(),
@@ -5660,7 +5735,7 @@ export const DuplicateAdminOrderParams = zod.object({
 export const duplicateAdminOrderResponseLinesItemManualLineItemDefault = false;
 
 export const DuplicateAdminOrderResponse = zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "customerEmail": zod.string(),
   "customerName": zod.string(),
   "customerPhone": zod.string(),
@@ -5684,9 +5759,9 @@ export const DuplicateAdminOrderResponse = zod.object({
   "productionNotes": zod.string().nullish(),
   "internalNotes": zod.string().nullish(),
   "lines": zod.array(zod.object({
-  "productId": zod.number().int().nullish(),
-  "variantId": zod.number().int().nullish(),
-  "quantity": zod.number().int().min(1),
+  "productId": zod.int().nullish(),
+  "variantId": zod.int().nullish(),
+  "quantity": zod.int().min(1),
   "manualLineItem": zod.boolean().default(duplicateAdminOrderResponseLinesItemManualLineItemDefault),
   "description": zod.string().optional(),
   "unitPrice": zod.number().optional()
@@ -5716,7 +5791,7 @@ export const createAdminUserBodyIsPrimaryDefault = false;
 export const createAdminUserBodySendInviteDefault = true;
 
 export const CreateAdminUserBody = zod.object({
-  "email": zod.string().email(),
+  "email": zod.email(),
   "username": zod.string().nullish(),
   "password": zod.string().min(createAdminUserBodyPasswordMin).nullish(),
   "generatePassword": zod.boolean().default(createAdminUserBodyGeneratePasswordDefault),
@@ -5724,7 +5799,7 @@ export const CreateAdminUserBody = zod.object({
   "lastName": zod.string().nullish(),
   "phone": zod.string().nullish(),
   "role": zod.enum(['staff', 'branch_manager', 'operations', 'operations_manager', 'manager', 'admin']),
-  "branchId": zod.number().int().nullish(),
+  "branchId": zod.int().nullish(),
   "branchRole": zod.enum(['branch_manager', 'staff', 'operations']).default(createAdminUserBodyBranchRoleDefault),
   "isPrimary": zod.boolean().default(createAdminUserBodyIsPrimaryDefault),
   "sendInvite": zod.boolean().default(createAdminUserBodySendInviteDefault)
@@ -5803,9 +5878,9 @@ export const ListBranchAssignmentsParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
-export const ListBranchAssignmentsResponseItem = zod.object({
+export const ListBranchAssignmentsResponseItem = zod.looseObject({
 
-}).passthrough()
+})
 export const ListBranchAssignmentsResponse = zod.array(ListBranchAssignmentsResponseItem)
 
 
@@ -5822,9 +5897,9 @@ export const CreateBranchAssignmentBody = zod.object({
   "isPrimary": zod.boolean().default(createBranchAssignmentBodyIsPrimaryDefault)
 })
 
-export const CreateBranchAssignmentResponse = zod.object({
+export const CreateBranchAssignmentResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const UpdateBranchAssignmentParams = zod.object({
@@ -5838,9 +5913,9 @@ export const UpdateBranchAssignmentBody = zod.object({
   "active": zod.boolean().optional()
 })
 
-export const UpdateBranchAssignmentResponse = zod.object({
+export const UpdateBranchAssignmentResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const DeleteBranchAssignmentParams = zod.object({
@@ -5855,21 +5930,21 @@ export const ListCategoryResponsiblesQueryParams = zod.object({
   "branchId": zod.coerce.number().int().optional()
 })
 
-export const ListCategoryResponsiblesResponseItem = zod.object({
+export const ListCategoryResponsiblesResponseItem = zod.looseObject({
 
-}).passthrough()
+})
 export const ListCategoryResponsiblesResponse = zod.array(ListCategoryResponsiblesResponseItem)
 
 
 export const UpsertCategoryResponsibleBody = zod.object({
-  "branchId": zod.number().int(),
-  "categoryId": zod.number().int(),
+  "branchId": zod.int(),
+  "categoryId": zod.int(),
   "userId": zod.string()
 })
 
-export const UpsertCategoryResponsibleResponse = zod.object({
+export const UpsertCategoryResponsibleResponse = zod.looseObject({
 
-}).passthrough()
+})
 
 
 export const DeleteCategoryResponsibleParams = zod.object({
@@ -5885,14 +5960,14 @@ export const GetBranchReportQueryParams = zod.object({
 })
 
 export const GetBranchReportResponseItem = zod.object({
-  "branchId": zod.number().int(),
+  "branchId": zod.int(),
   "branchName": zod.string(),
-  "orderCount": zod.number().int(),
+  "orderCount": zod.int(),
   "revenue": zod.string(),
-  "inventoryCount": zod.number().int(),
+  "inventoryCount": zod.int(),
   "inventoryValue": zod.string(),
-  "lowStockCount": zod.number().int(),
-  "outOfStockCount": zod.number().int()
+  "lowStockCount": zod.int(),
+  "outOfStockCount": zod.int()
 })
 export const GetBranchReportResponse = zod.array(GetBranchReportResponseItem)
 

@@ -80,11 +80,17 @@ export async function enqueueOrderEmails(tx: Tx, order: any, branch: any) {
     const responsible = await branchRecipient(tx, order.branchId);
     const storedMailboxes = await loadStoredMailboxes();
     const branchRecipients = resolveBranchNoticeRecipients(storedMailboxes, responsible);
-    const jobs = [
+    const jobs: Array<{
+      id: string;
+      orderId: string;
+      audience: string;
+      recipient: string;
+      payload: Record<string, unknown>;
+    }> = [
       {
         id: crypto.randomUUID(),
         orderId: order.id,
-        audience: "customer" as const,
+        audience: "customer",
         recipient: order.customerEmail.trim().toLowerCase(),
         payload: {
           receipt,
@@ -97,7 +103,7 @@ export async function enqueueOrderEmails(tx: Tx, order: any, branch: any) {
       jobs.push({
         id: crypto.randomUUID(),
         orderId: order.id,
-        audience: "branch" as const,
+        audience: "branch",
         recipient: branchRecipients.join(","),
         payload: {
           receipt,

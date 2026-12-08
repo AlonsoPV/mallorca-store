@@ -169,7 +169,11 @@ export function BranchSelector({ required = false }: BranchSelectorProps) {
         });
       }
 
-      setCartSession(session.id, pendingBranch.id);
+      setCartSession(
+        session.id,
+        pendingBranch.id,
+        (session as { accessToken?: string }).accessToken ?? null,
+      );
       applyBranchFulfillment(pendingBranch);
       notifyBranchPicked(pendingBranch.id);
       trackBranchEvent("branch_changed", {

@@ -58,6 +58,7 @@ Thumbs.db
 
 # Menús PDF subidos en el servidor local
 artifacts/api-server/data/
+artifacts/api-server/.tmp-integration-*/
 
 # Fuente local del video (la copia servida va por Git LFS en public/videos)
 attached_assets/Pantettone/*.mp4

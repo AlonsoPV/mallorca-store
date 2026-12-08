@@ -194,7 +194,11 @@ export default function ProductDetail() {
         const session = await createSession.mutateAsync({
           data: { branchId: activeBranchId! },
         });
-        setCartSession(session.id, activeBranchId!);
+        setCartSession(
+          session.id,
+          activeBranchId!,
+          (session as { accessToken?: string }).accessToken ?? null,
+        );
         return session.id;
       };
 
