@@ -103,7 +103,7 @@ export function isGatewayCode(value: string | null | undefined): value is Gatewa
 }
 
 export function gatewayCodeForMethod(method: string | null | undefined): GatewayCode | null {
-  if (method === "PAYPAL") return "PAYPAL";
+  if (method === "PAYPAL" || method === "PAYMENT_LINK") return "PAYPAL";
   if (method === "MERCADO_PAGO" || method === "ONLINE") return "MERCADO_PAGO";
   return null;
 }

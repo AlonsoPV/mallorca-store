@@ -214,13 +214,34 @@ export async function startGatewayCheckout(input: {
   }
 
   const existingCheckoutId = locked.payment?.providerCheckoutId?.trim();
-  if (existingCheckoutId) {
-    const settled = await reconcileGatewayPayment({ orderId: locked.order.id, credentials });
+  // Recovery /pagar: first open creates a fresh Live checkout; don't get stuck on
+  // historical PAYMENT_LINK / sandbox / orphan providerCheckoutId rows.
+  const ignoreExistingForRecovery =
+    Boolean(input.recovery?.forcePaypal) && !input.recovery?.reuseOnly;
+  if (existingCheckoutId && !ignoreExistingForRecovery) {
+    const settled = await reconcileGatewayPayment({
+      orderId: locked.order.id,
+      credentials,
+      forceProvider: input.recovery?.forcePaypal ? "PAYPAL" : undefined,
+    });
     if (settled.paymentStatus === "paid") {
       throw new PaymentGatewayError("PAYMENT_ALREADY_RECORDED", "Payment already recorded", 409);
     }
-    const current = await getPaymentGateway(provider).fetchPayment(credentials, existingCheckoutId);
-    if (current.status === "approved") {
+    let current;
+    try {
+      current = await getPaymentGateway(provider).fetchPayment(credentials, existingCheckoutId);
+    } catch (error) {
+      if (
+        input.recovery?.forcePaypal &&
+        error instanceof PaymentGatewayError &&
+        (error.code === "PAYMENT_PROVIDER_REJECTED" || error.status === 404)
+      ) {
+        current = null;
+      } else {
+        throw error;
+      }
+    }
+    if (current?.status === "approved") {
       const captured = await settleFetchedPayment({
         provider,
         payment: current,
@@ -234,7 +255,7 @@ export async function startGatewayCheckout(input: {
         throw new PaymentGatewayError("PAYMENT_ALREADY_RECORDED", "Payment already recorded", 409);
       }
     }
-    if (shouldReuseCheckoutSession(current) && locked.session) {
+    if (current && shouldReuseCheckoutSession(current) && locked.session) {
       logger.info(
         {
           orderId: locked.order.id,
@@ -247,7 +268,7 @@ export async function startGatewayCheckout(input: {
       );
       return locked.session;
     }
-    if (current.status !== "cancelled" && current.status !== "rejected") {
+    if (current && current.status !== "cancelled" && current.status !== "rejected") {
       throw new PaymentGatewayError(
         "PAYMENT_CAPTURE_PENDING",
         "Payment is still being confirmed",
