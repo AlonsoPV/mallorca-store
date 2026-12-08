@@ -3,7 +3,7 @@ import { SignIn } from "@clerk/react";
 import { useSignIn } from "@clerk/react/legacy";
 import { Link, useLocation } from "wouter";
 import { PasswordSignInForm } from "@/components/password-sign-in-form";
-import { useAppAuth, useAppSignInLocalDev } from "@/lib/app-auth";
+import { useAppAuth, useAppClerkListener, useAppSignInLocalDev } from "@/lib/app-auth";
 import {
   clerkSignInErrorMessage,
   credentialsMatch,
@@ -155,7 +155,8 @@ function LocalPasswordGate({
 
 export default function SignInPage() {
   const redirectPath = getRedirectPath();
-  const { isSignedIn, addListener } = useAppAuth();
+  const { isSignedIn } = useAppAuth();
+  const clerkListener = useAppClerkListener();
   const signInLocalDev = useAppSignInLocalDev();
   const [, setLocation] = useLocation();
 
@@ -171,7 +172,7 @@ export default function SignInPage() {
 
   // GuestAuthProvider / LocalAuth leave addListener null; ClerkAuthBridge sets it.
   // Avoid mounting useSignIn() before <ClerkProvider /> is ready (lazy shell race).
-  const clerkProviderReady = Boolean(addListener);
+  const clerkProviderReady = Boolean(clerkListener);
 
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-background px-4 py-10">
