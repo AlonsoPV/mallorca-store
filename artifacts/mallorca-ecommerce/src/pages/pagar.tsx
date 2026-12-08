@@ -80,7 +80,7 @@ export default function PagarPage() {
 
   return (
     <StoreLayout>
-      <PageSeo title="Completar pago" path="/pagar" noindex />
+      <PageSeo title="Completar pago" path="/pagar" noindex brand />
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         {query.isLoading ? (
           <div role="status" className="flex min-h-[40vh] items-center justify-center gap-3">

@@ -70,7 +70,7 @@ export default function Store() {
 
   const categoryName = categories?.find((item) => item.slug === categorySlug)?.name;
   const storeTitle = categoryName
-    ? `${categoryName} | Pastelería Mallorca México`
+    ? `${categoryName} | Pastelería Mallorca`
     : SEO_PAGES.store.title;
   const storeDescription = categoryName
     ? `Compra ${categoryName.toLowerCase()} de Pastelería Mallorca online. Retiro en sucursal o entrega en CDMX.`

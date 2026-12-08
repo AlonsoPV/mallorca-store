@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import {
+  BRAND_ASSET_VERSION,
   DEFAULT_DESCRIPTION,
   DEFAULT_OG_IMAGE_PATH,
   absoluteUrl,
@@ -31,14 +32,33 @@ function upsertMeta(attr: "name" | "property", key: string, content: string) {
   el.content = content;
 }
 
-function upsertLink(rel: string, href: string) {
-  let el = document.head.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
+function upsertLink(rel: string, href: string, attrs?: Record<string, string>) {
+  const extra = attrs
+    ? Object.entries(attrs)
+        .map(([key, value]) => `[${key}="${value}"]`)
+        .join("")
+    : "";
+  let el = document.head.querySelector(`link[rel="${rel}"]${extra}`) as HTMLLinkElement | null;
   if (!el) {
     el = document.createElement("link");
     el.rel = rel;
+    if (attrs) {
+      for (const [key, value] of Object.entries(attrs)) {
+        el.setAttribute(key, value);
+      }
+    }
     document.head.appendChild(el);
   }
   el.href = href;
+}
+
+function ensureBrandIcons() {
+  const v = BRAND_ASSET_VERSION;
+  upsertLink("icon", `/favicon.ico?v=${v}`, { sizes: "any" });
+  upsertLink("icon", `/favicon.svg?v=${v}`, { type: "image/svg+xml" });
+  upsertLink("icon", `/favicon-32x32.png?v=${v}`, { type: "image/png", sizes: "32x32" });
+  upsertLink("apple-touch-icon", `/apple-touch-icon.png?v=${v}`, { sizes: "180x180" });
+  upsertLink("manifest", `/site.webmanifest?v=${v}`);
 }
 
 const JSON_LD_ID = "mallorca-page-jsonld";
@@ -64,6 +84,7 @@ export function PageSeo({
     const robots = noindex ? "noindex, nofollow" : "index, follow";
 
     document.title = resolvedTitle;
+    ensureBrandIcons();
     upsertMeta("name", "description", resolvedDescription);
     upsertMeta("name", "robots", robots);
     upsertMeta("property", "og:title", resolvedTitle);

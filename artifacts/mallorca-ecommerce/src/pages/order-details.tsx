@@ -299,7 +299,11 @@ export default function OrderDetailsPage() {
         : Clock;
   return (
     <StoreLayout>
-      <PageSeo title="Detalle del pedido" path="/pedido" noindex />
+      <PageSeo
+        title={`Pedido ${order.orderNumber}`}
+        path={`/pedido/${order.id}`}
+        noindex
+      />
       <div className="mx-auto max-w-5xl px-4 py-10 md:py-16">
         <header className="mb-8 border border-border bg-secondary/20 p-6 text-center md:p-10">
           <Icon className="mx-auto mb-4 h-12 w-12 text-primary" />

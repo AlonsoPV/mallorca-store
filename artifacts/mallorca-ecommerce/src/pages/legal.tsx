@@ -54,7 +54,7 @@ function LegalPage({ raw, kicker, path, other }: LegalPageProps) {
   return (
     <StoreLayout>
       <PageSeo
-        title={`${doc.title} · Pastelería Mallorca`}
+        title={`${doc.title} | Pastelería Mallorca`}
         description={`${doc.title} de Pastelería Mallorca México.`}
         path={path}
         brand={false}

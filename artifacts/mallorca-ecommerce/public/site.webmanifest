@@ -1,0 +1,30 @@
+{
+  "name": "Pastelería Mallorca",
+  "short_name": "Mallorca",
+  "description": "Pastelería artesanal en Lomas y Reforma. Pedidos online con retiro o entrega en CDMX.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#4B3028",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png?v=20260308",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/android-chrome-512x512.png?v=20260308",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png?v=20260308",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

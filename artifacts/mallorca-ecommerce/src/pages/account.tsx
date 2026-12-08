@@ -55,6 +55,7 @@ export default function AccountPage() {
   if (isLoadingUser) {
     return (
       <StoreLayout>
+        <PageSeo title="Mis pedidos" path="/cuenta" noindex />
         <div className="container mx-auto px-4 py-8 animate-pulse">
           <div className="h-10 bg-muted w-1/4 mb-6" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -70,7 +71,7 @@ export default function AccountPage() {
 
   return (
     <StoreLayout>
-      <PageSeo title="Mi cuenta" path="/cuenta" noindex />
+      <PageSeo title="Mis pedidos" path="/cuenta" noindex />
       <div className="container mx-auto px-4 py-5 md:py-8">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 gap-4">
           <div>

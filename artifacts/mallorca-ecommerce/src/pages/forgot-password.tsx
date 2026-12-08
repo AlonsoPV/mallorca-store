@@ -28,10 +28,16 @@ async function postJson<T>(url: string, body: unknown): Promise<{ ok: true; data
   }
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({
+  children,
+  title = "Recuperar contraseña",
+}: {
+  children: React.ReactNode;
+  title?: string;
+}) {
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-background px-4 py-10">
-      <PageSeo title="Recuperar contraseña" path="/recuperar-contrasena" noindex />
+      <PageSeo title={title} path="/recuperar-contrasena" noindex />
       <div className="w-full max-w-[440px] text-center">
         <Link href="/" className="inline-flex justify-center" aria-label="Pastelería Mallorca">
           <img
@@ -167,7 +173,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <Shell>
+    <Shell title="Nueva contraseña">
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-[440px] space-y-4 border border-border bg-card p-5 shadow-xl sm:p-7"

@@ -99,7 +99,7 @@ export default function CartPage() {
 
   return (
     <StoreLayout>
-      <PageSeo title="Carrito" path="/carrito" noindex />
+      <PageSeo title="Mi carrito" path="/carrito" noindex />
       <div className="container mx-auto px-4 py-5 md:py-8 pb-28 lg:pb-12">
         <span className="mallorca-kicker text-primary">Casi listo</span>
         <h1 className="mallorca-display mb-4 mt-0 text-3xl md:text-4xl">Tu bolsa</h1>

@@ -21,6 +21,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useGetMe, useListInventoryAlerts, getListInventoryAlertsQueryKey } from "@workspace/api-client-react";
 import { useAppSignOut } from "@/lib/app-auth";
+import { PageSeo } from "@/components/seo/page-seo";
+import { adminPageTitle } from "@/lib/seo";
 
 const primaryNav = [
   { href: "/admin", label: "Inicio", icon: LayoutDashboard },
@@ -142,6 +144,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-muted/30 md:flex-row">
+      <PageSeo title={adminPageTitle(location)} path={location} noindex brand={false} />
       <aside className="sticky top-0 z-30 flex w-full flex-shrink-0 flex-col border-b border-border bg-background md:h-[100dvh] md:w-64 md:border-b-0 md:border-r">
         <div className="flex h-14 items-center justify-between border-b border-border bg-foreground px-4 text-background sm:h-16 sm:px-6">
           <Link

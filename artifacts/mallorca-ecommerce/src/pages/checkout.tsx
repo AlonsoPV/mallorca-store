@@ -529,7 +529,7 @@ export default function CheckoutPage() {
 
   return (
     <StoreLayout>
-      <PageSeo title="Checkout" path="/checkout" noindex />
+      <PageSeo title="Finalizar compra" path="/checkout" noindex />
       <div className="container mx-auto px-4 py-5 md:py-8 pb-32 lg:pb-12">
         <Link href="/carrito" className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground mb-4 transition-colors">
           <ArrowLeft className="w-4 h-4 mr-2" />

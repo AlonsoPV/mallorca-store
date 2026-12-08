@@ -242,7 +242,7 @@ export default function Home() {
         "@type": "Organization",
         name: SITE_NAME,
         url: siteOrigin(),
-        logo: absoluteUrl("/logo.svg"),
+        logo: absoluteUrl("/brand/mallorca-logo.webp"),
       },
       {
         "@type": "WebSite",

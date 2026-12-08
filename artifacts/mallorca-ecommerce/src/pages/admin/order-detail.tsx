@@ -25,7 +25,8 @@ import {
   Phone,
   Printer,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { pageTitle } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -308,6 +309,11 @@ export default function AdminOrderDetail() {
   const primaryCtaLabel = primary
     ? ORDER_STATUS_ACTION_LABELS[primary] ?? ORDER_STATUS_LABELS[primary]
     : null;
+
+  useEffect(() => {
+    if (!order?.orderNumber) return;
+    document.title = pageTitle(`Pedido ${order.orderNumber}`);
+  }, [order?.orderNumber]);
 
   return (
     <AdminLayout>
