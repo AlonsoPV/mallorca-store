@@ -15,17 +15,18 @@ export default function PanettonePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || failed) return;
     video.muted = muted;
     if (playing) {
       void video.play().catch(() => setPlaying(false));
     } else {
       video.pause();
     }
-  }, [playing, muted]);
+  }, [playing, muted, failed]);
 
   const portrait = storePanettoneGallery[0];
   const gallery = storePanettoneGallery.slice(1);
@@ -122,7 +123,7 @@ export default function PanettonePage() {
           </div>
         </div>
 
-        <div className="mx-auto mt-5 flex w-full max-w-[1280px] justify-center px-0 pb-8 sm:mt-6 sm:px-6 sm:pb-10 md:px-8 lg:px-10">
+        <div className="relative mx-auto mt-5 flex w-full max-w-[1280px] justify-center px-0 pb-8 sm:mt-6 sm:px-6 sm:pb-10 md:px-8 lg:px-10">
           <video
             ref={videoRef}
             className="h-auto max-h-[min(80dvh,48rem)] w-full bg-black object-contain"
@@ -134,11 +135,25 @@ export default function PanettonePage() {
             autoPlay
             preload="metadata"
             controls={false}
-            onPlay={() => setPlaying(true)}
+            onPlay={() => {
+              setFailed(false);
+              setPlaying(true);
+            }}
             onPause={() => setPlaying(false)}
+            onError={() => {
+              setFailed(true);
+              setPlaying(false);
+            }}
           >
             Tu navegador no reproduce este video.
           </video>
+          {failed ? (
+            <div className="pointer-events-none absolute inset-0 flex items-end justify-center bg-black/35 px-5 pb-10 sm:px-6">
+              <p className="max-w-md text-center text-sm text-white/90">
+                El video no pudo cargarse. Recarga la página o inténtalo de nuevo en unos minutos.
+              </p>
+            </div>
+          ) : null}
         </div>
       </section>
 
