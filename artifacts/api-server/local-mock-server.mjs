@@ -2742,7 +2742,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const paymentLinkMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/payment-link(?:\/(send))?$/);
+  const paymentLinkMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/payment-link(?:\/(send|copy))?$/);
   if (paymentLinkMatch) {
     if (!requireLocalAuth(req, res)) return;
     const order = orders.find((o) => o.id === paymentLinkMatch[1]);
@@ -2750,33 +2750,113 @@ const server = http.createServer(async (req, res) => {
       send(res, 404, { error: "Order not found" });
       return;
     }
+    const action = paymentLinkMatch[2] || null;
+    const unpaid =
+      order.paymentStatus !== "paid" &&
+      order.paymentStatus !== "cancelled" &&
+      order.status !== "cancelled";
+    const allow = Boolean(unpaid && order.paymentMethod === "PAYPAL");
+    if (!order._paymentLink) {
+      const seed = Buffer.from(`mock-${order.id}`).toString("hex");
+      order._paymentLink = {
+        tokenId: 9000 + Math.floor(Math.random() * 1000),
+        token: (seed + "a".repeat(48)).slice(0, 48),
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        notifications: [],
+      };
+    }
+    const link = order._paymentLink;
+    const pendingAmount = Math.max(0, Number(order.total) - Number(order.amountPaid || 0));
     const preview = {
-      allowSend: false,
-      code: "live_not_ready",
-      message: "PayPal Live no está listo. No se puede enviar el enlace.",
+      allowSend: allow,
+      allowCopy: allow,
+      code: allow ? "eligible" : order.paymentStatus === "paid" ? "paid" : unpaid ? "live_not_ready" : "cancelled",
+      message: allow
+        ? "Listo para enviar un enlace de recuperación PayPal Live."
+        : order.paymentStatus === "paid"
+          ? "Este pedido ya está pagado."
+          : unpaid
+            ? "PayPal Live no está listo. No se puede enviar el enlace."
+            : "El pedido está cancelado.",
       reuseSandboxLink: false,
-      productionLiveReady: false,
-      productionBlockReason: "PAYPAL_NOT_LIVE: effective PayPal mode is sandbox",
+      productionLiveReady: allow,
+      productionBlockReason: allow ? null : "MOCK_LIVE_REQUIRED",
       provider: "PAYPAL",
-      environment: "sandbox",
+      environment: allow ? "live" : "sandbox",
       orderId: order.id,
       orderNumber: order.orderNumber,
       total: order.total,
+      pendingAmount,
       currency: "MXN",
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      lastUpdatedAt: order.updatedAt || order.createdAt || null,
+      reconciliation: null,
+      sandboxHistorical: Boolean(order.paymentLinkIsSandbox),
+      activeLinkExpiresAt: allow ? link.expiresAt : null,
       customerEmail: order.customerEmail,
       branchName: order.branchName || null,
+      lastNotification: [...link.notifications].reverse().find((n) => n.type === "manual_email" || n.type === "auto_email") || null,
       preview: {
-        subject: `Completa el pago de tu pedido #${order.orderNumber} en Mallorca`,
-        html: `<div style="font-family:Arial,sans-serif;color:#362521"><h1 style="color:#713645">MALLORCA</h1><p>Completar mi pago</p></div>`,
-        text: "Completar mi pago",
+        subject: `Completa el pago de tu pedido ${order.orderNumber} | Mallorca`,
+        html: `<div style="font-family:Arial,sans-serif;color:#362521"><h1 style="color:#713645">MALLORCA</h1><p>Completar mi pago</p><p>https://pasteleria-mallorca.mx/pagar/${link.token}</p></div>`,
+        text: `Completar mi pago\nhttps://pasteleria-mallorca.mx/pagar/${link.token}`,
       },
-      history: [],
+      history: link.notifications.map((n) => ({
+        tokenId: link.tokenId,
+        createdAt: n.at,
+        recipientEmail: n.recipient,
+        result: n.status === "accepted" ? "sent" : "failed",
+        type: n.type,
+      })),
     };
-    if (req.method === "GET" && !paymentLinkMatch[2]) {
+    if (req.method === "GET" && !action) {
       send(res, 200, preview);
       return;
     }
-    send(res, 503, { error: preview.message, code: "LIVE_NOT_READY" });
+    if (!allow) {
+      send(res, unpaid ? 503 : 409, { error: preview.message, code: String(preview.code).toUpperCase() });
+      return;
+    }
+    if (req.method === "POST" && action === "copy") {
+      link.notifications.push({
+        at: new Date().toISOString(),
+        status: "accepted",
+        recipient: null,
+        type: "copied",
+      });
+      send(res, 200, {
+        url: `https://pasteleria-mallorca.mx/pagar/${link.token}`,
+        expiresAt: link.expiresAt,
+        tokenId: link.tokenId,
+        reused: true,
+      });
+      return;
+    }
+    if (req.method === "POST" && action === "send") {
+      readJson(req)
+        .then((body) => {
+          const recipient = String(body?.recipient || order.customerEmail || "").trim().toLowerCase();
+          link.notifications.push({
+            at: new Date().toISOString(),
+            status: "accepted",
+            recipient,
+            type: "manual_email",
+          });
+          send(res, 200, {
+            orderId: order.id,
+            tokenId: link.tokenId,
+            recipient,
+            expiresAt: link.expiresAt,
+          });
+        })
+        .catch(() => send(res, 400, { error: "Invalid body" }));
+      return;
+    }
+    send(res, 409, {
+      error: "Confirma el envío del correo desde el detalle del pedido.",
+      code: "PAYMENT_LINK_CONFIRM_REQUIRED",
+    });
     return;
   }
 
