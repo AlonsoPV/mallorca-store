@@ -102,14 +102,16 @@ function readCartAccessToken(req: Request): string | undefined {
 }
 
 async function loadCartRow(cartId: string) {
-  try {
+  const read = async () => {
     const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId)).limit(1);
     return cart;
+  };
+  try {
+    return await read();
   } catch (error) {
     if (!isMissingCartAccessTokenError(error)) throw error;
     await ensureCriticalSchema();
-    const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId)).limit(1);
-    return cart;
+    return await read();
   }
 }
 
@@ -195,6 +197,7 @@ async function cartView(cartId: string): Promise<CartShape | undefined> {
 }
 
 router.post("/cart/session", async (req, res): Promise<void> => {
+  await ensureCriticalSchema();
   await releaseExpiredReservations();
   const parsed = CreateCartSessionBody.safeParse(req.body);
   if (!parsed.success) {
@@ -241,6 +244,7 @@ router.post("/cart/session", async (req, res): Promise<void> => {
 });
 
 router.get("/cart/:id", async (req, res): Promise<void> => {
+  await ensureCriticalSchema();
   const p = GetCartParams.safeParse(req.params);
   if (!p.success) {
     res.status(400).json({ error: publicValidationError("Carrito inválido", p.error.message) });

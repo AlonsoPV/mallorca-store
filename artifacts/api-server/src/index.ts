@@ -24,13 +24,13 @@ if (Number.isNaN(port) || port <= 0) {
 try {
   await ensureCriticalSchema();
 } catch (error) {
+  // Prefer a live API that heals on first cart request over a hard boot loop.
   logger.error(
     {
       message: error instanceof Error ? error.message.slice(0, 200) : undefined,
     },
-    "Failed to ensure critical database schema; refusing to start",
+    "Critical schema ensure failed at boot; will retry on cart access",
   );
-  process.exit(1);
 }
 
 app.listen(port, (err) => {
