@@ -53,6 +53,18 @@ describe("decidePaymentLinkEligibility", () => {
     assert.equal(result.reuseSandboxLink, false);
   });
 
+  it("allows Live recovery for sandbox historical even with unknown gateway status", () => {
+    const result = decidePaymentLinkEligibility({
+      ...base,
+      paymentStatus: "processing",
+      paymentEnvironment: "sandbox",
+      gatewayStatus: "unknown",
+    });
+    assert.equal(result.allowSend, true);
+    assert.equal(result.code, "eligible");
+    assert.equal(result.reuseSandboxLink, false);
+  });
+
   it("requires reconciliation for pending capture or unknown gateway status", () => {
     assert.equal(
       decidePaymentLinkEligibility({ ...base, gatewayStatus: "capture_pending" }).code,

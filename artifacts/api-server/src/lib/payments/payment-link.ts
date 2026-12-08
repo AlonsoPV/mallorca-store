@@ -199,9 +199,15 @@ async function classifyLiveGateway(bundle: LoadedOrder): Promise<PaymentLinkGate
     environment: bundle.payment?.environment,
     paymentLinkUrl: bundle.order.paymentLinkUrl,
   });
+  // Sandbox no se consulta en Live: recovery nuevo va por /pagar, no por el checkout sandbox.
   if (sandbox) return "none";
   const checkoutId = bundle.payment?.providerCheckoutId?.trim();
   if (!checkoutId) return "none";
+  const unpaidLike =
+    bundle.order.paymentStatus === "unpaid" ||
+    bundle.order.paymentStatus === "processing" ||
+    bundle.order.paymentStatus === "failed";
+  const zeroPaid = !(Number(bundle.order.amountPaid || 0) > 0);
   try {
     const inspection = await inspectGatewayConfiguration("PAYPAL");
     if (!inspection?.productionLiveReady) return "none";
@@ -217,6 +223,15 @@ async function classifyLiveGateway(bundle: LoadedOrder): Promise<PaymentLinkGate
     const current = await getPaymentGateway("PAYPAL").fetchPayment(credentials, checkoutId);
     return classifyPaymentLinkGatewayStatus({ payment: current });
   } catch (error) {
+    // Checkout huérfano / sandbox leído con credenciales Live: permitir recovery nuevo.
+    if (
+      unpaidLike &&
+      zeroPaid &&
+      error instanceof PaymentGatewayError &&
+      (error.code === "PAYMENT_PROVIDER_REJECTED" || error.status === 404)
+    ) {
+      return "none";
+    }
     if (error instanceof PaymentGatewayError) {
       return classifyPaymentLinkGatewayStatus({ fetchErrorCode: error.code });
     }

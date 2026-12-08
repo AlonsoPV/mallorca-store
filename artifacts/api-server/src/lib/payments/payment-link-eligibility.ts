@@ -77,12 +77,16 @@ export function decidePaymentLinkEligibility(input: {
   if (!input.productionLiveReady) return result("live_not_ready");
 
   if (input.gatewayStatus === "paid") return result("paid");
-  if (input.gatewayStatus === "capture_pending" || input.gatewayStatus === "unknown") {
+  const sandboxHistorical =
+    input.paymentEnvironment === "sandbox" || isSandboxPayPalUrl(input.paymentLinkUrl);
+  // Sandbox histórico: permitir enlace Live nuevo; nunca reutilizar el checkout sandbox.
+  if (
+    (input.gatewayStatus === "capture_pending" || input.gatewayStatus === "unknown") &&
+    !sandboxHistorical
+  ) {
     return result("requires_reconciliation");
   }
 
-  void input.paymentEnvironment;
-  void isSandboxPayPalUrl(input.paymentLinkUrl);
   return result("eligible");
 }
 
