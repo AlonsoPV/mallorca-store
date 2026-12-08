@@ -52,6 +52,16 @@ export function isCartNotFoundError(error: unknown): boolean {
 }
 
 /**
+ * Guest carts are disposable. A 500 on GET (e.g. schema lag after deploy)
+ * should drop the local id so the storefront can mint a fresh session.
+ */
+export function isRecoverableCartError(error: unknown): boolean {
+  if (isCartNotFoundError(error)) return true;
+  const { status, text } = errorDetail(error);
+  return status === 500 || /internal server error/i.test(text);
+}
+
+/**
  * Live Replit still maps converted carts to 409 "Product unavailable".
  * Retry add-to-cart with a fresh session; a truly unavailable product fails again.
  */

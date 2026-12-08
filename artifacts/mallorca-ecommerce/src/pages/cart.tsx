@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { formatMxn } from "@/lib/availability-copy";
 import { track } from "@/lib/analytics";
 import { ImageWithFallback } from "@/components/image-with-fallback";
-import { isCartNotFoundError, storefrontNoticeFromError, type StorefrontNotice } from "@/lib/cart-recovery";
+import { isRecoverableCartError, storefrontNoticeFromError, type StorefrontNotice } from "@/lib/cart-recovery";
 import { StorefrontNoticeBanner } from "@/components/storefront-notice";
 import { PageSeo } from "@/components/seo/page-seo";
 
@@ -25,7 +25,7 @@ export default function CartPage() {
   const [notice, setNotice] = useState<StorefrontNotice | null>(null);
 
   useEffect(() => {
-    if (!cartId || !isError || !isCartNotFoundError(error)) return;
+    if (!cartId || !isError || !isRecoverableCartError(error)) return;
     clearCartSession();
     queryClient.removeQueries({ queryKey: getGetCartQueryKey(cartId) });
   }, [cartId, isError, error, clearCartSession, queryClient]);

@@ -2,6 +2,7 @@ import { startOrderEmailWorker } from "./lib/order-emails";
 import { startPaymentLinkInviteWorker } from "./lib/payments";
 import app from "./app";
 import { assertLocalDevAuthAllowed } from "./lib/local-dev-guard";
+import { ensureCriticalSchema } from "./lib/ensure-critical-schema";
 import { logger } from "./lib/logger";
 
 assertLocalDevAuthAllowed();
@@ -18,6 +19,18 @@ const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+try {
+  await ensureCriticalSchema();
+} catch (error) {
+  logger.error(
+    {
+      message: error instanceof Error ? error.message.slice(0, 200) : undefined,
+    },
+    "Failed to ensure critical database schema; refusing to start",
+  );
+  process.exit(1);
 }
 
 app.listen(port, (err) => {

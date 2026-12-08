@@ -60,7 +60,8 @@ import {
 } from "../lib/order-create";
 import { serializeStorefrontOrderDetails } from "../lib/order-serialize";
 import { logger } from "../lib/logger";
-import { pgCode } from "../lib/pg-code";
+import { isMissingCartAccessTokenError, pgCode } from "../lib/pg-code";
+import { ensureCriticalSchema } from "../lib/ensure-critical-schema";
 import { loadReservedByBranchProductIds, sellableUnits } from "../lib/reserved-stock";
 import {
   applyGatewayWebhook,
@@ -100,12 +101,24 @@ function readCartAccessToken(req: Request): string | undefined {
   return bodyToken || undefined;
 }
 
+async function loadCartRow(cartId: string) {
+  try {
+    const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId)).limit(1);
+    return cart;
+  } catch (error) {
+    if (!isMissingCartAccessTokenError(error)) throw error;
+    await ensureCriticalSchema();
+    const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId)).limit(1);
+    return cart;
+  }
+}
+
 async function requireCartAccess(
   req: Request,
   res: Response,
   cartId: string,
 ): Promise<{ id: string; branchId: number; status: string; accessToken: string | null } | null> {
-  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId)).limit(1);
+  const cart = await loadCartRow(cartId);
   if (!cart) {
     sendCartGone(res, "CART_NOT_FOUND");
     return null;
@@ -191,7 +204,7 @@ router.post("/cart/session", async (req, res): Promise<void> => {
   const user = await getRequestUser(req);
   const presentedToken = readCartAccessToken(req);
   let cart = parsed.data.cartId
-    ? (await db.select().from(cartsTable).where(eq(cartsTable.id, parsed.data.cartId)))[0]
+    ? await loadCartRow(parsed.data.cartId)
     : undefined;
   if (cart && cart.branchId !== parsed.data.branchId) {
     res.status(409).json({ error: "Cart branch mismatch" });

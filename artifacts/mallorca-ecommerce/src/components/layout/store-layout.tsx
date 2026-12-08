@@ -10,7 +10,7 @@ import { CareersModal } from "@/components/careers-modal";
 import { useGetCart, useGetMe, useListBranches, getGetCartQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppAuth } from "@/lib/app-auth";
-import { isCartNotFoundError } from "@/lib/cart-recovery";
+import { isRecoverableCartError } from "@/lib/cart-recovery";
 import { cn } from "@/lib/utils";
 import footerLogo from "@assets/MallorcaFooter_1789166205501.webp";
 import mallorcaLogo from "@assets/mallorca_logo.webp";
@@ -102,7 +102,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!cartId || !cartError) return;
-    if (!isCartNotFoundError(cartErrorValue)) return;
+    if (!isRecoverableCartError(cartErrorValue)) return;
     clearCartSession();
     queryClient.removeQueries({ queryKey: getGetCartQueryKey(cartId) });
   }, [cartId, cartError, cartErrorValue, clearCartSession, queryClient]);
