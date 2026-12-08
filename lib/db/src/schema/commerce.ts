@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -141,15 +142,15 @@ export const orderAuditActionEnum = pgEnum("order_audit_action", [
   "PAYMENT_GATEWAY_STARTED",
   "PAYMENT_WEBHOOK",
   "PAYMENT_LINK_CREATED",
-  "PAYMENT_LINK_EMAIL_SENT",
-  "PAYMENT_LINK_EMAIL_FAILED",
-  "PAYMENT_LINK_COPIED",
   "CANCELLED",
   "LINES_CHANGED",
   "SCHEDULE_CHANGED",
   "DUPLICATED",
   "STATUS_CHANGED",
   "NOTE_UPDATED",
+  "PAYMENT_LINK_EMAIL_SENT",
+  "PAYMENT_LINK_EMAIL_FAILED",
+  "PAYMENT_LINK_COPIED",
 ]);
 
 export const usersTable = pgTable(
@@ -637,7 +638,7 @@ export const paymentProviderSettingsTable = pgTable("payment_provider_settings",
 export const paymentLinkTokensTable = pgTable(
   "payment_link_tokens",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
     orderId: text("order_id")
       .notNull()
       .references(() => ordersTable.id, { onDelete: "cascade" }),
@@ -677,7 +678,7 @@ export const paymentLinkNotificationsTable = pgTable(
     }),
     templateId: text("template_id").notNull().default("payment_link_invite"),
     templateVersion: text("template_version").notNull().default("1"),
-    tokenId: integer("token_id").references(() => paymentLinkTokensTable.id, {
+    tokenId: bigint("token_id", { mode: "number" }).references(() => paymentLinkTokensTable.id, {
       onDelete: "set null",
     }),
     errorCode: text("error_code"),
