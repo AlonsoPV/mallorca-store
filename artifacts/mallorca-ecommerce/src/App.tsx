@@ -309,8 +309,10 @@ function AuthShell() {
     return <GuestShell />;
   }
 
+  // Never fall back to GuestShell here: sign-in uses useSignIn() and must not
+  // mount outside <ClerkProvider /> while the lazy Clerk chunk loads.
   return (
-    <Suspense fallback={<GuestShell />}>
+    <Suspense fallback={<div className="min-h-[100dvh] bg-background" aria-busy="true" />}>
       <ClerkShell>
         <AppContent />
       </ClerkShell>

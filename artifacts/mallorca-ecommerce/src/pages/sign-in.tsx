@@ -155,7 +155,7 @@ function LocalPasswordGate({
 
 export default function SignInPage() {
   const redirectPath = getRedirectPath();
-  const { isSignedIn } = useAppAuth();
+  const { isSignedIn, addListener } = useAppAuth();
   const signInLocalDev = useAppSignInLocalDev();
   const [, setLocation] = useLocation();
 
@@ -168,6 +168,10 @@ export default function SignInPage() {
   function goToRedirect() {
     setLocation(toAppPath(redirectPath));
   }
+
+  // GuestAuthProvider / LocalAuth leave addListener null; ClerkAuthBridge sets it.
+  // Avoid mounting useSignIn() before <ClerkProvider /> is ready (lazy shell race).
+  const clerkProviderReady = Boolean(addListener);
 
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-background px-4 py-10">
@@ -182,7 +186,11 @@ export default function SignInPage() {
         </Link>
       </div>
       {clerkConfigured ? (
-        <ClerkPasswordGate onSuccess={goToRedirect} redirectPath={redirectPath} />
+        clerkProviderReady ? (
+          <ClerkPasswordGate onSuccess={goToRedirect} redirectPath={redirectPath} />
+        ) : (
+          <div className="h-80 w-full max-w-[440px] animate-pulse border border-border bg-muted/40" />
+        )
       ) : (
         <LocalPasswordGate
           onSuccess={(token) => {
