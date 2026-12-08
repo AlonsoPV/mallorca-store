@@ -22,7 +22,17 @@ Checkout PayPal: `OCD004327H634214W`
 | Ambiente pasarela | **LIVE** |
 | Enlace vigente hasta | 10 dic 12:35 a.m. |
 | Fulfillment UI | Confirmado (con pago pendiente) |
-| Anomalía lista (pre-fix) | “Efectivo · $700 por cobrar” (bug UI; corregido) |
+| Anomalía lista (prod ≈ `466dee5`) | “Efectivo · $700 por cobrar” — fix en repo `ee5d1e4`, **aún no publicado** |
+
+## Estado inspect PayPal (validación final)
+
+| Vía | Resultado 2026-12-08 |
+|---|---|
+| `GET .../paypal-inspect` sin sesión | `401 Unauthorized` (auth antes de ruta; no discrimina) |
+| `GET .../paypal-inspect` con sesión admin (sesión previa) | **`Cannot GET`** → ruta **ausente** en commit publicado |
+| OAuth + `GET api-m.paypal.com/.../OCD004327H634214W` | No ejecutado (sin login/secrets en agente) |
+| Captura / refund / cancel / Confirmar pago | **No** invocados |
+| Dictamen financiero | **Insuficiente evidencia COMPLETED** → pedido **bloqueado**; no auto-cierre |
 
 ## Neon (ejecutar en sesión READ ONLY)
 
