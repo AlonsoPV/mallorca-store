@@ -112,7 +112,13 @@ import {
   sendPaymentLinkEmail,
   getPaymentNotificationSettings,
   updatePaymentNotificationSettings,
+  inspectPayPalCheckout,
+  loadExecutableGatewayCredentials,
 } from "../lib/payments";
+import {
+  assertInventoryReadyForFulfillment,
+  needsInventoryCommitRecovery,
+} from "../lib/inventory-commit-recovery";
 import { fulfillmentSchedule, isValidSlotTime, mexicoDate } from "../lib/fulfillment-schedule";
 import { getMailboxCatalog, upsertMailbox } from "../lib/mailboxes";
 import { deleteStoreMenu, listStoreMenus, saveStoreMenu } from "../lib/store-menus";
@@ -1898,6 +1904,71 @@ router.get("/admin/orders/:id/payment-link", async (req, res): Promise<void> => 
   }
 });
 
+/**
+ * Capture-safe PayPal inspection for historical reconciliation.
+ * OAuth + GET /v2/checkout/orders only — never captures APPROVED orders.
+ * Do NOT use GET .../payment-link for Live inspect (it may capture).
+ */
+router.get("/admin/orders/:id/paypal-inspect", async (req, res): Promise<void> => {
+  const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+
+  const [payment] = await db
+    .select()
+    .from(orderPaymentsTable)
+    .where(eq(orderPaymentsTable.orderId, order.id))
+    .orderBy(desc(orderPaymentsTable.id))
+    .limit(1);
+  const checkoutId =
+    payment?.providerCheckoutId?.trim() ||
+    (typeof req.query.checkoutId === "string" ? req.query.checkoutId.trim() : "") ||
+    "";
+  if (!checkoutId) {
+    res.status(400).json({
+      error: "Missing PayPal checkout id",
+      code: "MISSING_CHECKOUT",
+      order: {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        paymentStatus: order.paymentStatus,
+        amountPaid: order.amountPaid,
+        paymentReference: order.paymentReference,
+        inventoryCommittedAt: order.inventoryCommittedAt,
+        inventoryReconciliationRequired: needsInventoryCommitRecovery(order),
+      },
+    });
+    return;
+  }
+
+  try {
+    const credentials = await loadExecutableGatewayCredentials("PAYPAL");
+    const inspect = await inspectPayPalCheckout(credentials, checkoutId);
+    res.json({
+      ...inspect,
+      store: {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        paymentStatus: order.paymentStatus,
+        paymentMethod: order.paymentMethod,
+        total: order.total,
+        amountPaid: order.amountPaid,
+        paymentReference: order.paymentReference,
+        providerCheckoutId: payment?.providerCheckoutId ?? null,
+        providerPaymentId: payment?.providerPaymentId ?? null,
+        paymentEnvironment: payment?.environment ?? null,
+        inventoryCommittedAt: order.inventoryCommittedAt,
+        inventoryReconciliationRequired: needsInventoryCommitRecovery(order),
+      },
+    });
+  } catch (error) {
+    if (sendPaymentLinkError(res, error)) return;
+    throw error;
+  }
+});
+
 router.post("/admin/orders/:id/payment-link/copy", async (req, res): Promise<void> => {
   const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
   if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
@@ -2152,8 +2223,22 @@ router.patch("/admin/orders/:id", async (req, res): Promise<void> => {
         "cancelled",
       ];
       if (!valid.includes(b.data.status)) throw new Error("INVALID_TRANSITION");
+      if (
+        ["preparing", "ready", "completed"].includes(b.data.status) &&
+        needsInventoryCommitRecovery({
+          paymentStatus: patch.paymentStatus ?? order.paymentStatus,
+          inventoryCommittedAt: patch.inventoryCommittedAt ?? order.inventoryCommittedAt,
+        })
+      ) {
+        await assertInventoryReadyForFulfillment({
+          id: order.id,
+          paymentStatus: patch.paymentStatus ?? order.paymentStatus,
+          inventoryCommittedAt: patch.inventoryCommittedAt ?? order.inventoryCommittedAt,
+          paymentMethod: order.paymentMethod,
+        });
+      }
       if (b.data.status === "paid" && order.status !== "paid") {
-        await commitOrderReservations(tx, order.id, user?.id);
+        await commitOrderReservations(tx, order.id, user?.id, { requireActiveHolds: false });
         patch.paymentStatus = "paid";
         patch.inventoryCommittedAt = new Date();
         patch.paidAt = new Date();

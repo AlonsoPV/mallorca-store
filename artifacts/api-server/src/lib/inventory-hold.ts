@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   branchProductsTable,
@@ -117,6 +117,7 @@ export async function commitOrderReservations(
   tx: Executor,
   orderId: string,
   actorUserId?: string | null,
+  options?: { requireActiveHolds?: boolean },
 ): Promise<void> {
   const holds = await tx
     .select()
@@ -126,7 +127,51 @@ export async function commitOrderReservations(
         eq(inventoryReservationsTable.orderId, orderId),
         eq(inventoryReservationsTable.status, "active"),
       ),
+    )
+    .orderBy(
+      asc(inventoryReservationsTable.branchProductId),
+      asc(inventoryReservationsTable.id),
     );
+
+  if (!holds.length) {
+    const existing = await tx
+      .select({
+        id: inventoryReservationsTable.id,
+        status: inventoryReservationsTable.status,
+      })
+      .from(inventoryReservationsTable)
+      .where(eq(inventoryReservationsTable.orderId, orderId));
+    if (existing.some((row) => row.status === "committed")) return;
+    if (options?.requireActiveHolds && existing.length > 0) {
+      // Holds existed but none remain active (expired/released) — ops must reconcile.
+      throw new Error("NO_ACTIVE_HOLDS");
+    }
+    // No reservations at all: nothing to deduct (e.g. payment-link without stock holds).
+    return;
+  }
+
+  // Pre-validate under deterministic row locks so a mid-loop OUT_OF_STOCK cannot leave
+  // partial deductions visible if the caller wraps this in a SAVEPOINT.
+  const neededByBranchProduct = new Map<number, number>();
+  for (const hold of holds) {
+    if (hold.consumedPhysical) continue;
+    neededByBranchProduct.set(
+      hold.branchProductId,
+      (neededByBranchProduct.get(hold.branchProductId) ?? 0) + hold.quantity,
+    );
+  }
+  const branchProductIds = [...neededByBranchProduct.keys()].sort((a, b) => a - b);
+  for (const branchProductId of branchProductIds) {
+    const [locked] = await tx
+      .select()
+      .from(branchProductsTable)
+      .where(eq(branchProductsTable.id, branchProductId))
+      .for("update");
+    if (!locked) throw new Error("OUT_OF_STOCK");
+    const needed = neededByBranchProduct.get(branchProductId) ?? 0;
+    if (locked.inventory < needed) throw new Error("OUT_OF_STOCK");
+  }
+
   for (const hold of holds) {
     if (!hold.consumedPhysical) {
       const updated = await tx

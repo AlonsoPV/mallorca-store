@@ -16,6 +16,7 @@ import {
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
+  isUnpaidCashOrder,
   pendingPaymentAmount,
 } from "@/lib/order-source";
 import { addMexicoCalendarDays, mexicoDateKey, mexicoToday } from "@/lib/slot-time";
@@ -277,8 +278,11 @@ function AgendaOrderRow({
     ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status;
   const branch = order.branchName ?? `Sucursal ${order.branchId}`;
   const collectCash =
-    order.fulfillmentMethod === "pickup" &&
+    order.fulfillmentMethod === "pickup" && isUnpaidCashOrder(order);
+  const pendingOnline =
+    (order.paymentMethod === "PAYPAL" || order.paymentMethod === "MERCADO_PAGO") &&
     (order.paymentStatus === "unpaid" || order.paymentStatus === "processing");
+  const pendingBalance = pendingPaymentAmount(order.total, order.amountPaid);
   const secondary = next.filter((status) => status !== primary);
 
   return (
@@ -323,9 +327,15 @@ function AgendaOrderRow({
         </p>
         {collectCash ? (
           <p className="mt-0.5 text-xs font-medium text-amber-800">
-            Efectivo ·{" "}
-            {formatPriceMx(pendingPaymentAmount(order.total, order.amountPaid))}{" "}
-            por cobrar
+            Efectivo · {formatPriceMx(pendingBalance)} por cobrar
+          </p>
+        ) : null}
+        {pendingOnline && pendingBalance > 0 ? (
+          <p className="mt-0.5 text-xs font-medium text-amber-800">
+            {PAYMENT_METHOD_LABELS[
+              order.paymentMethod as keyof typeof PAYMENT_METHOD_LABELS
+            ] ?? order.paymentMethod}{" "}
+            · {formatPriceMx(pendingBalance)} pendiente de captura
           </p>
         ) : null}
       </Link>

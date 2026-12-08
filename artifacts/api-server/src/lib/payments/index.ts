@@ -32,11 +32,17 @@ export {
 export {
   clearPayPalTokenCache,
   getPayPalOAuthStatus,
+  inspectPayPalCheckout,
   isPayPalOAuthMismatch,
   payPalApiBase,
   verifyPayPalCredentials,
 } from "./gateways/paypal.ts";
-export type { PayPalOAuthStatus, PayPalVerifyResult } from "./gateways/paypal.ts";
+export type {
+  PayPalInspectCapture,
+  PayPalInspectResult,
+  PayPalOAuthStatus,
+  PayPalVerifyResult,
+} from "./gateways/paypal.ts";
 export { webhookEventInsertResult, webhookEventKey } from "./gateways/webhook-event.ts";
 export {
   assertGatewayExecutionAllowed,

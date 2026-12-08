@@ -250,6 +250,82 @@ async function readOrder(http: GatewayHttp, credentials: GatewayCredentials, ord
   return paymentFromOrder(payload);
 }
 
+export type PayPalInspectCapture = {
+  id: string | null;
+  status: string | null;
+  amount: number | null;
+  currency: string | null;
+};
+
+export type PayPalInspectResult = {
+  readOnly: true;
+  captured: false;
+  environment: "sandbox" | "live";
+  host: string;
+  checkoutId: string;
+  status: string | null;
+  intent: string | null;
+  amount: number | null;
+  currency: string | null;
+  externalReference: string | null;
+  captures: PayPalInspectCapture[];
+  payment: GatewayPayment;
+};
+
+/**
+ * Capture-safe PayPal inspection: OAuth + GET checkout/orders only.
+ * Never calls /capture. Use this for historical reconciliation.
+ */
+export async function inspectPayPalCheckout(
+  credentials: GatewayCredentials,
+  checkoutId: string,
+  http: GatewayHttp = defaultGatewayHttp,
+): Promise<PayPalInspectResult> {
+  const call = sandboxGuardedHttp(http, "PAYPAL");
+  const environment = credentials.sandbox ? "sandbox" : "live";
+  const host = payPalApiBase(credentials.sandbox);
+  const { token, base } = await accessToken(call, credentials);
+  const response = await call({
+    method: "GET",
+    url: `${base}/v2/checkout/orders/${encodeURIComponent(checkoutId)}`,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 404) {
+    throw new PaymentGatewayError("PAYPAL_ORDER_NOT_FOUND", "PayPal order not found", 404);
+  }
+  const payload = assertProviderOk(response, "payment") as Record<string, unknown>;
+  const payment = paymentFromOrder(payload);
+  const unit = asRecord(Array.isArray(payload.purchase_units) ? payload.purchase_units[0] : null);
+  const payments = asRecord(unit?.payments);
+  const capturesRaw = Array.isArray(payments?.captures) ? payments.captures : [];
+  const captures: PayPalInspectCapture[] = capturesRaw
+    .map((entry) => asRecord(entry))
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+    .map((entry) => {
+      const amount = asRecord(entry.amount);
+      return {
+        id: asString(entry.id),
+        status: asString(entry.status),
+        amount: asNumber(amount?.value),
+        currency: asString(amount?.currency_code)?.toUpperCase() ?? null,
+      };
+    });
+  return {
+    readOnly: true,
+    captured: false,
+    environment,
+    host,
+    checkoutId: asString(payload.id) ?? checkoutId,
+    status: asString(payload.status),
+    intent: asString(payload.intent),
+    amount: payment.amount,
+    currency: payment.currency,
+    externalReference: payment.externalReference,
+    captures,
+    payment,
+  };
+}
+
 export function createPayPalGateway(http: GatewayHttp = defaultGatewayHttp): PaymentGateway {
   const call = sandboxGuardedHttp(http, "PAYPAL");
   return {

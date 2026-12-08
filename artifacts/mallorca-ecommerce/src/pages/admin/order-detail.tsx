@@ -202,8 +202,20 @@ export default function AdminOrderDetail() {
     order.paymentStatus !== "paid" &&
     order.paymentStatus !== "cancelled" &&
     order.paymentStatus !== "refunded";
-  const isCashOnPickup = order?.paymentMethod === "CASH_ON_PICKUP";
-  const highlightCollect = unpaid && (isCashOnPickup || order?.status === "ready");
+  const isCashOnPickup =
+    order?.paymentMethod === "CASH_ON_PICKUP" || order?.paymentMethod === "CASH";
+  const isOnlineGateway =
+    order?.paymentMethod === "PAYPAL" || order?.paymentMethod === "MERCADO_PAGO";
+  const inventoryReconciliationRequired = Boolean(
+    (order as { inventoryReconciliationRequired?: boolean } | undefined)
+      ?.inventoryReconciliationRequired ||
+      (order?.paymentStatus === "paid" &&
+        !(order as { inventoryCommittedAt?: string | null } | undefined)?.inventoryCommittedAt),
+  );
+  const highlightCollect =
+    unpaid && isCashOnPickup && (order?.status === "ready" || order?.status === "confirmed");
+  const showRegisterPayment =
+    unpaid && !isOnlineGateway && !inventoryReconciliationRequired;
   const editable = order != null && !["completed", "cancelled"].includes(order.status);
   const pipelineCurrent = order ? pipelineHighlight(order.status) : "confirmed";
 
@@ -348,6 +360,16 @@ export default function AdminOrderDetail() {
                         POR COBRAR {formatPriceMx(pendingAmount)}
                       </span>
                     ) : null}
+                    {inventoryReconciliationRequired ? (
+                      <span className="border border-red-600/40 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">
+                        Conciliación inventario
+                      </span>
+                    ) : null}
+                    {isOnlineGateway && unpaid ? (
+                      <span className="border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        Pasarela · saldo {formatPriceMx(pendingAmount)}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {formatOrderDate(order.scheduledStart)} · {formatOrderTime(order.scheduledStart)}
@@ -369,13 +391,18 @@ export default function AdminOrderDetail() {
                   {primary && primaryCtaLabel ? (
                     <Button
                       className="rounded-none"
-                      disabled={updateOrder.isPending}
+                      disabled={updateOrder.isPending || inventoryReconciliationRequired}
+                      title={
+                        inventoryReconciliationRequired
+                          ? "Conciliar inventario antes de avanzar el pedido"
+                          : undefined
+                      }
                       onClick={() => advance(primary)}
                     >
                       {primaryCtaLabel}
                     </Button>
                   ) : null}
-                  {unpaid ? (
+                  {showRegisterPayment ? (
                     <Button variant="outline" className="rounded-none" onClick={openPayDialog}>
                       Registrar pago
                     </Button>
@@ -703,9 +730,16 @@ export default function AdminOrderDetail() {
                   className={cn(
                     "border border-border bg-background px-4 py-4",
                     highlightCollect && "border-amber-600/30 bg-amber-50/80",
+                    inventoryReconciliationRequired && "border-red-600/40 bg-red-50/70",
                     paymentLinkPreview.data?.sandboxHistorical && "border-amber-600/40 bg-amber-50/80",
                   )}
                 >
+                  {inventoryReconciliationRequired ? (
+                    <p className="mb-3 text-xs font-medium text-red-800">
+                      Pago capturado sin inventario comprometido. No avances a preparación hasta
+                      reconciliar.
+                    </p>
+                  ) : null}
                   <dl className="space-y-2 text-sm">
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">Método</dt>
@@ -879,7 +913,7 @@ export default function AdminOrderDetail() {
                       <Mail className="mr-2 h-4 w-4" />
                       Enviar por correo
                     </Button>
-                    {unpaid ? (
+                    {showRegisterPayment ? (
                       <Button className="w-full rounded-none" onClick={openPayDialog}>
                         Registrar pago
                       </Button>
@@ -930,9 +964,9 @@ export default function AdminOrderDetail() {
             </div>
 
             {/* Sticky mobile CTA */}
-            {(primary || unpaid) && editable ? (
+            {(primary || showRegisterPayment) && editable ? (
               <div className="sticky bottom-0 z-20 flex gap-2 border-t border-border bg-background/95 p-3 backdrop-blur md:hidden">
-                {unpaid ? (
+                {showRegisterPayment ? (
                   <Button variant="outline" className="flex-1 rounded-none" onClick={openPayDialog}>
                     Registrar pago
                   </Button>

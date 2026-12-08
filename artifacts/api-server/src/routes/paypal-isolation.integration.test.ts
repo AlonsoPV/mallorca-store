@@ -620,3 +620,206 @@ test("Historical Sandbox orders cannot be reused or reconciled in Live and are l
   assert.equal(blockedLocalhostLink.status, 503);
   assert.equal(blockedLocalhostLink.body.code, "PUBLIC_URL_INVALID");
 });
+
+test("captured PayPal payment persists when inventory commit fails and recovers without recapture", async () => {
+  clearPayPalTokenCache();
+  capturedPayPalRequests.length = 0;
+  process.env.NODE_ENV = "production";
+  process.env.PAYMENT_ENVIRONMENT = "live";
+  process.env.PAYPAL_ENVIRONMENT = "live";
+  process.env.PAYPAL_CLIENT_ID = "live-client";
+  process.env.PAYPAL_CLIENT_SECRET = "live-secret";
+  process.env.PAYPAL_WEBHOOK_ID = "WH-LIVE";
+  process.env.PUBLIC_APP_URL = "https://pasteleria-mallorca.mx";
+  process.env.STOREFRONT_PUBLIC_URL = "https://pasteleria-mallorca.mx";
+
+  const { processInventoryCommitJobs } = await import("../lib/inventory-commit-recovery.ts");
+
+  const order = await createSeedOrder();
+  await db.insert(inventoryReservationsTable).values({
+    orderId: order.id,
+    branchProductId,
+    quantity: 2,
+    status: "active",
+    consumedPhysical: false,
+    expiresAt: new Date(Date.now() + 3_600_000),
+  });
+  // Force OUT_OF_STOCK on commit while keeping the active hold.
+  await db
+    .update(branchProductsTable)
+    .set({ inventory: 0 })
+    .where(eq(branchProductsTable.id, branchProductId));
+
+  mockPayPalHandler = (url) => {
+    if (url === "https://api-m.paypal.com/v1/oauth2/token") {
+      return { status: 200, body: { access_token: "live-tok", expires_in: 3600 } };
+    }
+    if (url === "https://api-m.paypal.com/v1/notifications/verify-webhook-signature") {
+      return { status: 200, body: { verification_status: "SUCCESS" } };
+    }
+    if (url === "https://api-m.paypal.com/v2/checkout/orders/LIVE-FAIL-INV") {
+      return {
+        status: 200,
+        body: {
+          id: "LIVE-FAIL-INV",
+          status: "COMPLETED",
+          purchase_units: [
+            {
+              custom_id: order.id,
+              payments: {
+                captures: [
+                  {
+                    id: "CAP-FAIL-INV",
+                    status: "COMPLETED",
+                    custom_id: order.id,
+                    amount: { currency_code: "MXN", value: "240.00" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      };
+    }
+    return { status: 404, body: {} };
+  };
+
+  await db.insert(orderPaymentsTable).values({
+    orderId: order.id,
+    method: "PAYPAL",
+    provider: "PAYPAL",
+    amount: 240,
+    currency: "MXN",
+    status: "processing",
+    providerCheckoutId: "LIVE-FAIL-INV",
+    environment: "live",
+  });
+
+  const webhook = await api("/api/webhooks/payments/paypal", {
+    method: "POST",
+    headers: {
+      "paypal-transmission-id": `tx-fail-inv-${order.id}`,
+      "paypal-transmission-time": "2026-12-08T12:00:00Z",
+      "paypal-transmission-sig": "sig-ok",
+      "paypal-cert-url": "https://api.paypal.com/v1/notifications/certs/CERT-LIVE",
+      "paypal-auth-algo": "SHA256withRSA",
+    },
+    body: JSON.stringify({
+      event_type: "PAYMENT.CAPTURE.COMPLETED",
+      resource: {
+        id: "CAP-FAIL-INV",
+        custom_id: order.id,
+        supplementary_data: { related_ids: { order_id: "LIVE-FAIL-INV" } },
+      },
+    }),
+  });
+  assert.equal(webhook.status, 200);
+  assert.equal(webhook.body.applied, true);
+
+  const [paidOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, order.id));
+  assert.equal(paidOrder.paymentStatus, "paid");
+  assert.equal(paidOrder.amountPaid, 240);
+  assert.equal(paidOrder.paymentReference, "CAP-FAIL-INV");
+  assert.equal(paidOrder.inventoryCommittedAt, null);
+
+  const blocked = await api(`/api/admin/orders/${order.id}`, {
+    method: "PATCH",
+    headers: { "x-test-admin": "1" },
+    body: JSON.stringify({ status: "preparing" }),
+  });
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.code, "INVENTORY_RECONCILIATION_REQUIRED");
+
+  // Restore stock and recover via durable worker (no new PayPal capture).
+  await db
+    .update(branchProductsTable)
+    .set({ inventory: 10 })
+    .where(eq(branchProductsTable.id, branchProductId));
+  const captureCallsBefore = capturedPayPalRequests.filter((r) =>
+    r.url.includes("/capture"),
+  ).length;
+  await processInventoryCommitJobs();
+  const captureCallsAfter = capturedPayPalRequests.filter((r) =>
+    r.url.includes("/capture"),
+  ).length;
+  assert.equal(captureCallsAfter, captureCallsBefore);
+
+  const [recovered] = await db.select().from(ordersTable).where(eq(ordersTable.id, order.id));
+  assert.ok(recovered.inventoryCommittedAt);
+  const [bp] = await db
+    .select()
+    .from(branchProductsTable)
+    .where(eq(branchProductsTable.id, branchProductId));
+  assert.equal(bp.inventory, 8);
+});
+
+test("paypal-inspect is capture-safe GET only", async () => {
+  clearPayPalTokenCache();
+  capturedPayPalRequests.length = 0;
+  process.env.NODE_ENV = "production";
+  process.env.PAYMENT_ENVIRONMENT = "live";
+  process.env.PAYPAL_ENVIRONMENT = "live";
+  process.env.PAYPAL_CLIENT_ID = "live-client";
+  process.env.PAYPAL_CLIENT_SECRET = "live-secret";
+  process.env.PAYPAL_WEBHOOK_ID = "WH-LIVE";
+  process.env.PUBLIC_APP_URL = "https://pasteleria-mallorca.mx";
+
+  const order = await createSeedOrder({ paymentStatus: "processing" });
+  await db.insert(orderPaymentsTable).values({
+    orderId: order.id,
+    method: "PAYPAL",
+    provider: "PAYPAL",
+    amount: 240,
+    currency: "MXN",
+    status: "processing",
+    providerCheckoutId: "LIVE-INSPECT-1",
+    environment: "live",
+  });
+
+  mockPayPalHandler = (url, init) => {
+    if (url === "https://api-m.paypal.com/v1/oauth2/token") {
+      return { status: 200, body: { access_token: "live-tok", expires_in: 3600 } };
+    }
+    if (
+      url === "https://api-m.paypal.com/v2/checkout/orders/LIVE-INSPECT-1" &&
+      (init?.method ?? "GET").toUpperCase() === "GET"
+    ) {
+      return {
+        status: 200,
+        body: {
+          id: "LIVE-INSPECT-1",
+          status: "APPROVED",
+          intent: "CAPTURE",
+          purchase_units: [
+            {
+              custom_id: order.id,
+              amount: { currency_code: "MXN", value: "240.00" },
+            },
+          ],
+        },
+      };
+    }
+    return { status: 404, body: {} };
+  };
+
+  const inspect = await api(`/api/admin/orders/${order.id}/paypal-inspect`, {
+    headers: { "x-test-admin": "1" },
+  });
+  assert.equal(inspect.status, 200);
+  assert.equal(inspect.body.readOnly, true);
+  assert.equal(inspect.body.captured, false);
+  assert.equal(inspect.body.status, "APPROVED");
+  assert.equal(inspect.body.checkoutId, "LIVE-INSPECT-1");
+  assert.equal(
+    capturedPayPalRequests.some((r) => r.url.includes("/capture")),
+    false,
+  );
+  assert.equal(
+    capturedPayPalRequests.some(
+      (r) =>
+        r.method === "GET" &&
+        r.url === "https://api-m.paypal.com/v2/checkout/orders/LIVE-INSPECT-1",
+    ),
+    true,
+  );
+});

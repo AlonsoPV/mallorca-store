@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, orderPaymentsTable, ordersTable, paymentEventsTable } from "@workspace/db";
 import { commitOrderReservations, releaseOrderReservations } from "../../inventory-hold.ts";
+import {
+  needsInventoryCommitRecovery,
+  recoverInventoryCommitForOrder,
+  scheduleInventoryCommitRecovery,
+} from "../../inventory-commit-recovery.ts";
 import { logger } from "../../logger.ts";
 import { writeOrderAudit } from "../../order-audit.ts";
 import { decideGatewayOutcome, shouldReuseCheckoutSession } from "./outcome.ts";
@@ -431,7 +436,10 @@ async function settleFetchedPayment(input: {
   source: "webhook" | "return";
   environment: PaymentEnvironmentMode;
 }): Promise<{ applied: boolean; reason: string; paymentStatus?: string }> {
-  return db.transaction(async (tx) => {
+  let pendingInventoryRecovery: { orderId: string; error: string } | null = null;
+
+  const result = await db.transaction(async (tx) => {
+    let duplicateEvent = false;
     if (input.eventKey) {
       const eventResult = await rememberPaymentEvent(tx, {
         provider: input.provider,
@@ -441,12 +449,27 @@ async function settleFetchedPayment(input: {
         rawStatus: input.payment.rawStatus,
         environment: input.environment,
       });
-      if (eventResult === "duplicate_event") {
-        return { applied: false, reason: "duplicate_event" };
-      }
+      duplicateEvent = eventResult === "duplicate_event";
     }
     const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, input.orderId)).for("update");
     if (!order) return { applied: false, reason: "order_not_found" };
+
+    // Duplicate webhook/return: never re-capture; only recover inventory if needed.
+    if (duplicateEvent) {
+      if (needsInventoryCommitRecovery(order)) {
+        pendingInventoryRecovery = {
+          orderId: order.id,
+          error: "duplicate_event_inventory_pending",
+        };
+        return {
+          applied: false,
+          reason: "duplicate_event_inventory_pending",
+          paymentStatus: order.paymentStatus,
+        };
+      }
+      return { applied: false, reason: "duplicate_event", paymentStatus: order.paymentStatus };
+    }
+
     const [existing] = await tx
       .select()
       .from(orderPaymentsTable)
@@ -484,6 +507,17 @@ async function settleFetchedPayment(input: {
       payment: input.payment,
     });
     if (outcome.action === "ignore") {
+      if (outcome.reason === "already_paid" && needsInventoryCommitRecovery(order)) {
+        pendingInventoryRecovery = {
+          orderId: order.id,
+          error: "already_paid_inventory_pending",
+        };
+        return {
+          applied: false,
+          reason: "already_paid_inventory_pending",
+          paymentStatus: "paid",
+        };
+      }
       if (
         outcome.reason === "amount" ||
         outcome.reason === "currency" ||
@@ -509,22 +543,7 @@ async function settleFetchedPayment(input: {
     let inventoryCommittedAt: Date | null = order.inventoryCommittedAt ?? null;
 
     if (outcome.action === "mark_paid") {
-      if (!order.inventoryCommittedAt) {
-        try {
-          await commitOrderReservations(tx, order.id, null);
-          inventoryCommittedAt = now;
-        } catch (error) {
-          inventoryCommittedAt = order.inventoryCommittedAt ?? null;
-          inventoryCommitError = error instanceof Error ? error.message.slice(0, 200) : "commit_failed";
-          logger.error(
-            {
-              orderId: order.id,
-              message: inventoryCommitError,
-            },
-            "inventory commit failed after captured payment; marking paid anyway",
-          );
-        }
-      }
+      // Persist the real capture first so a local inventory failure cannot hide money movement.
       await tx
         .update(ordersTable)
         .set({
@@ -533,9 +552,34 @@ async function settleFetchedPayment(input: {
           amountPaid: outcome.amount,
           paidAt: now,
           paymentReference: input.payment.providerPaymentId,
-          inventoryCommittedAt,
+          inventoryCommittedAt: order.inventoryCommittedAt ?? null,
         })
         .where(eq(ordersTable.id, order.id));
+
+      if (!order.inventoryCommittedAt) {
+        await tx.execute(sql`SAVEPOINT inventory_commit`);
+        try {
+          await commitOrderReservations(tx, order.id, null, { requireActiveHolds: true });
+          inventoryCommittedAt = now;
+          await tx
+            .update(ordersTable)
+            .set({ inventoryCommittedAt: now })
+            .where(eq(ordersTable.id, order.id));
+          await tx.execute(sql`RELEASE SAVEPOINT inventory_commit`);
+        } catch (error) {
+          await tx.execute(sql`ROLLBACK TO SAVEPOINT inventory_commit`);
+          inventoryCommittedAt = null;
+          inventoryCommitError = error instanceof Error ? error.message.slice(0, 200) : "commit_failed";
+          pendingInventoryRecovery = { orderId: order.id, error: inventoryCommitError };
+          logger.error(
+            {
+              orderId: order.id,
+              message: inventoryCommitError,
+            },
+            "inventory commit failed after captured payment; payment persisted; recovery scheduled",
+          );
+        }
+      }
     } else if (outcome.action === "mark_failed") {
       await releaseOrderReservations(tx, order.id, "payment_failed");
       await tx
@@ -601,6 +645,8 @@ async function settleFetchedPayment(input: {
               rawStatus: input.payment.rawStatus,
               providerPaymentId: input.payment.providerPaymentId,
               environment: input.environment,
+              inventoryCommitted: Boolean(inventoryCommittedAt),
+              ...(inventoryCommitError ? { inventoryCommitError } : {}),
             },
           })
           .where(
@@ -637,6 +683,7 @@ async function settleFetchedPayment(input: {
         outcome: outcome.action,
         paypalOrderId: input.payment.checkoutId,
         captureId: input.payment.providerPaymentId,
+        inventoryCommitted: Boolean(inventoryCommittedAt),
         stage: "settle",
         source: input.source,
       },
@@ -644,6 +691,29 @@ async function settleFetchedPayment(input: {
     );
     return { applied: true, reason: outcome.action, paymentStatus: nextStatus };
   });
+
+  if (pendingInventoryRecovery) {
+    // Prefer an immediate inventory-only attempt; durable job covers crashes/retries.
+    const recovered = await recoverInventoryCommitForOrder(pendingInventoryRecovery.orderId).catch(
+      () => ({ recovered: false, reason: pendingInventoryRecovery!.error }),
+    );
+    if (!recovered.recovered) {
+      await scheduleInventoryCommitRecovery(
+        pendingInventoryRecovery.orderId,
+        recovered.reason || pendingInventoryRecovery.error,
+      ).catch((error) => {
+        logger.error(
+          {
+            orderId: pendingInventoryRecovery!.orderId,
+            message: error instanceof Error ? error.message.slice(0, 200) : undefined,
+          },
+          "failed to schedule inventory commit recovery",
+        );
+      });
+    }
+  }
+
+  return result;
 }
 
 export async function applyGatewayWebhook(input: {
@@ -708,6 +778,18 @@ export async function reconcileGatewayPayment(input: {
     );
   }
   if (order.paymentStatus === "paid") {
+    if (needsInventoryCommitRecovery(order)) {
+      const recovered = await recoverInventoryCommitForOrder(order.id);
+      if (recovered.recovered) {
+        return { applied: true, reason: "inventory_recovered", paymentStatus: "paid" };
+      }
+      await scheduleInventoryCommitRecovery(order.id, recovered.reason);
+      return {
+        applied: false,
+        reason: "already_paid_inventory_pending",
+        paymentStatus: "paid",
+      };
+    }
     return { applied: false, reason: "already_paid", paymentStatus: "paid" };
   }
   const [row] = await db

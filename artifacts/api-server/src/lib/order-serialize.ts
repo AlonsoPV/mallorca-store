@@ -151,6 +151,9 @@ export function serializeAdminOrder(
     amountPaid: asNumber(order.amountPaid, 0),
     paidAt: order.paidAt ?? null,
     paidByUserId: order.paidByUserId ?? null,
+    inventoryCommittedAt: order.inventoryCommittedAt ?? null,
+    inventoryReconciliationRequired:
+      order.paymentStatus === "paid" && !order.inventoryCommittedAt,
     fulfillmentMethod: order.fulfillmentMethod,
     scheduledStart: order.scheduledStart,
     scheduledEnd: order.scheduledEnd,
@@ -203,6 +206,7 @@ export function serializeStorefrontOrderDetails(
     createdByUserId: _createdByUserId,
     availabilityOverride: _availabilityOverride,
     overrideReason: _overrideReason,
+    inventoryReconciliationRequired: _inventoryReconciliationRequired,
     audit: _audit,
     ...publicOrder
   } = full;
