@@ -284,6 +284,17 @@ paths:
       operationId: getAdminSummary
       tags: [admin]
       summary: Get the admin overview metrics
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Inclusive start date YYYY-MM-DD (America/Mexico_City)
+          schema: { type: string }
+        - name: to
+          in: query
+          required: false
+          description: Inclusive end date YYYY-MM-DD (America/Mexico_City)
+          schema: { type: string }
       responses:
         "200":
           description: Admin overview

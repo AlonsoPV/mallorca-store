@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Link } from "wouter";
+import { useMemo, type ReactNode } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import { AlertTriangle, CalendarDays, Package, ShoppingCart } from "lucide-react";
 import {
   useGetAdminSummary,
@@ -10,6 +10,7 @@ import {
 import {
   AdminEmptyState,
   AdminError,
+  AdminFilterBar,
   AdminLoading,
   AdminPageHeader,
   AdminPageShell,
@@ -22,12 +23,15 @@ import {
 } from "@/components/admin";
 import { AdminLayout } from "@/components/layout/admin-layout";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { readSearchParam, withSearchParams } from "@/lib/admin-search-params";
 import {
   dayRange,
   formatOrderTime,
   formatPriceMx,
   ORDER_STATUS_LABELS,
 } from "@/lib/order-status";
+import { addMexicoCalendarDays, mexicoToday } from "@/lib/slot-time";
 import { cn } from "@/lib/utils";
 
 const TYPE_LABEL: Record<string, string> = {
@@ -40,8 +44,71 @@ const TYPE_LABEL: Record<string, string> = {
   CUSTOM: "Personalizada",
 };
 
+type PeriodPreset = "today" | "7d" | "30d" | "month" | "custom";
+
+function startOfMonthIso() {
+  const today = mexicoToday();
+  return `${today.slice(0, 8)}01`;
+}
+
+function resolvePresetRange(preset: PeriodPreset): { from: string; to: string } {
+  const today = mexicoToday();
+  if (preset === "today") return { from: today, to: today };
+  if (preset === "7d") return { from: addMexicoCalendarDays(today, -6), to: today };
+  if (preset === "30d") return { from: addMexicoCalendarDays(today, -29), to: today };
+  if (preset === "month") return { from: startOfMonthIso(), to: today };
+  return { from: addMexicoCalendarDays(today, -29), to: today };
+}
+
+function parsePeriod(search: string): PeriodPreset {
+  const value = readSearchParam(search, "period");
+  if (value === "today" || value === "7d" || value === "30d" || value === "month" || value === "custom") {
+    return value;
+  }
+  return "today";
+}
+
 export default function AdminDashboard() {
-  const { data: summary, isLoading, isError, refetch } = useGetAdminSummary();
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const period = parsePeriod(search);
+
+  const presetRange = resolvePresetRange(period === "custom" ? "30d" : period);
+  const from =
+    period === "custom"
+      ? readSearchParam(search, "from") || presetRange.from
+      : presetRange.from;
+  const to =
+    period === "custom"
+      ? readSearchParam(search, "to") || presetRange.to
+      : presetRange.to;
+
+  const summaryParams = useMemo(() => ({ from, to }), [from, to]);
+  const { data: summary, isLoading, isError, refetch } = useGetAdminSummary(summaryParams);
+
+  const patch = (next: Record<string, string | null | undefined>) => {
+    setLocation(withSearchParams("/admin", search, next), { replace: true });
+  };
+
+  const setPeriod = (next: PeriodPreset) => {
+    if (next === "custom") {
+      patch({ period: "custom", from, to });
+      return;
+    }
+    patch({ period: next, from: null, to: null });
+  };
+
+  const periodLabel =
+    period === "today"
+      ? "Hoy"
+      : period === "7d"
+        ? "Últimos 7 días"
+        : period === "30d"
+          ? "Últimos 30 días"
+          : period === "month"
+            ? "Este mes"
+            : `${from} → ${to}`;
+
   const upcomingRange = dayRange("today");
   const { data: upcomingOrders } = useListAdminOrders({
     from: upcomingRange.from,
@@ -65,30 +132,6 @@ export default function AdminDashboard() {
   const alertQueue = (openAlerts ?? []).slice(0, 5);
   const stockQueue = (lowStockRows ?? []).slice(0, 5);
 
-  if (isLoading) {
-    return (
-      <AdminLayout>
-        <AdminPageShell>
-          <AdminLoading label="Cargando resumen…" />
-        </AdminPageShell>
-      </AdminLayout>
-    );
-  }
-
-  if (isError || !summary) {
-    return (
-      <AdminLayout>
-        <AdminPageShell>
-          <AdminError
-            title="Error al cargar datos"
-            description="No pudimos conectar con el servidor para obtener el resumen."
-            onRetry={() => refetch()}
-          />
-        </AdminPageShell>
-      </AdminLayout>
-    );
-  }
-
   return (
     <AdminLayout>
       <AdminPageShell>
@@ -97,11 +140,75 @@ export default function AdminDashboard() {
           description="Centro de acción del día."
         />
 
+        <div className="sticky top-0 z-10 -mx-6 space-y-3 border-b border-border bg-background/95 px-6 py-3 backdrop-blur md:-mx-10 md:px-10">
+          <AdminFilterBar>
+            {(
+              [
+                { id: "today", label: "Hoy" },
+                { id: "7d", label: "7 días" },
+                { id: "30d", label: "30 días" },
+                { id: "month", label: "Este mes" },
+                { id: "custom", label: "Personalizado" },
+              ] as { id: PeriodPreset; label: string }[]
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setPeriod(chip.id)}
+                className={cn(
+                  "border px-3 py-1.5 text-sm transition-colors",
+                  period === chip.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background hover:bg-muted",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </AdminFilterBar>
+
+          {period === "custom" ? (
+            <AdminFilterBar className="items-end">
+              <label className="text-xs text-muted-foreground">
+                Desde
+                <Input
+                  type="date"
+                  className="mt-1 h-9 w-40 rounded-none"
+                  value={from}
+                  onChange={(e) => patch({ period: "custom", from: e.target.value, to })}
+                />
+              </label>
+              <label className="text-xs text-muted-foreground">
+                Hasta
+                <Input
+                  type="date"
+                  className="mt-1 h-9 w-40 rounded-none"
+                  value={to}
+                  onChange={(e) => patch({ period: "custom", from, to: e.target.value })}
+                />
+              </label>
+            </AdminFilterBar>
+          ) : (
+            <p className="text-xs text-muted-foreground">Periodo: {periodLabel}</p>
+          )}
+        </div>
+
+        {isLoading ? <AdminLoading label="Cargando resumen…" /> : null}
+        {isError || (!isLoading && !summary) ? (
+          <AdminError
+            title="Error al cargar datos"
+            description="No pudimos conectar con el servidor para obtener el resumen."
+            onRetry={() => refetch()}
+          />
+        ) : null}
+
+        {!isLoading && !isError && summary ? (
+        <>
         <div className="@container">
           <div className="grid grid-cols-2 gap-2 @min-[34rem]:grid-cols-4 @min-[34rem]:gap-3">
             <ActionCard
               href="/admin/pedidos?day=today"
-              title="Pedidos hoy"
+              title={period === "today" ? "Pedidos hoy" : "Pedidos"}
               primary={`${summary.ordersToday}`}
               secondary={
                 <>
@@ -138,7 +245,7 @@ export default function AdminDashboard() {
               alert={summary.alertsCount > 0}
             />
             <ActionCard
-              href="/admin/reportes"
+              href={`/admin/reportes?period=${period === "custom" ? "custom" : period}${period === "custom" ? `&from=${from}&to=${to}` : ""}`}
               title="Ventas confirmadas"
               primary={formatPriceMx(summary.confirmedSalesToday ?? summary.salesToday)}
               secondary={
@@ -148,7 +255,7 @@ export default function AdminDashboard() {
                     {formatPriceMx(summary.avgTicketToday ?? 0)}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Hoy · CDMX · por fecha de pago
+                    {periodLabel} · CDMX · por fecha de pago
                   </p>
                 </>
               }
@@ -353,6 +460,8 @@ export default function AdminDashboard() {
             ))}
           </div>
         </section>
+        </>
+        ) : null}
       </AdminPageShell>
     </AdminLayout>
   );

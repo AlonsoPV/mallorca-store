@@ -1868,14 +1868,34 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && path === "/api/admin/summary") {
     if (!requireLocalAuth(req, res)) return;
-    const start = atToday(0, 0);
-    const end = atTomorrow(0, 0);
+    const todayKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Mexico_City",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const fromKey = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") || "")
+      ? url.searchParams.get("from")
+      : todayKey;
+    const toKey = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("to") || "")
+      ? url.searchParams.get("to")
+      : fromKey;
+    const rangeStart = new Date(`${fromKey}T00:00:00-06:00`);
+    const nextDay = new Date(`${toKey}T00:00:00-06:00`);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const rangeEnd = nextDay;
     const now = new Date();
     const inHour = new Date(now.getTime() + 60 * 60 * 1000);
-    const todayOrders = orders.filter((o) => {
+    const periodOrders = orders.filter((o) => {
       const s = new Date(o.scheduledStart);
-      return s >= start && s < end && o.status !== "cancelled";
+      return s >= rangeStart && s < rangeEnd && o.status !== "cancelled";
     });
+    const confirmedInPeriod = orders.filter((o) => {
+      if (!isMockConfirmedSale(o)) return false;
+      const paid = new Date(o.paidAt || o.createdAt || o.scheduledStart);
+      return paid >= rangeStart && paid < rangeEnd;
+    });
+    const confirmedGross = confirmedInPeriod.reduce((sum, o) => sum + mockSaleGross(o), 0);
     send(res, 200, {
       totalProducts: products.length,
       activeProducts: products.length,
@@ -1895,7 +1915,7 @@ const server = http.createServer(async (req, res) => {
           count + product.availability.filter((row) => row.alertState === "OUT_OF_STOCK" || row.inventory <= 0).length,
         0,
       ),
-      ordersToday: todayOrders.length,
+      ordersToday: periodOrders.length,
       ordersPending: orders.filter((o) => ["pending_payment", "confirmed", "paid", "preparing", "ready"].includes(o.status)).length,
       ordersNextHour: orders.filter((o) => {
         const s = new Date(o.scheduledStart);
@@ -1906,9 +1926,11 @@ const server = http.createServer(async (req, res) => {
           count + product.availability.filter((row) => row.alertState && row.alertState !== "NORMAL").length,
         0,
       ),
-      salesToday: todayOrders.filter(isMockConfirmedSale).reduce((sum, o) => sum + mockSaleGross(o), 0),
-      confirmedSalesToday: todayOrders.filter(isMockConfirmedSale).reduce((sum, o) => sum + mockSaleGross(o), 0),
-      confirmedOrdersToday: todayOrders.filter(isMockConfirmedSale).length,
+      salesToday: confirmedGross,
+      confirmedSalesToday: confirmedGross,
+      confirmedOrdersToday: confirmedInPeriod.length,
+      avgTicketToday: confirmedInPeriod.length ? confirmedGross / confirmedInPeriod.length : 0,
+      salesDate: fromKey === toKey ? fromKey : `${fromKey}/${toKey}`,
       dateBasis: "paid_at",
       timezone: "America/Mexico_City",
       opportunities: {

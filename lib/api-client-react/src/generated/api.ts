@@ -996,49 +996,53 @@ export function useGetProduct<TData = Awaited<ReturnType<typeof getProduct>>, TE
 
 
 
-export const getGetAdminSummaryUrl = () => {
+export type GetAdminSummaryParams = {
+  from?: string;
+  to?: string;
+};
 
-
-
-
-  return `/api/admin/summary`
-}
+export const getGetAdminSummaryUrl = (params?: GetAdminSummaryParams) => {
+  const sp = new URLSearchParams();
+  if (params?.from) sp.set("from", params.from);
+  if (params?.to) sp.set("to", params.to);
+  const qs = sp.toString();
+  return qs ? `/api/admin/summary?${qs}` : `/api/admin/summary`;
+};
 
 /**
  * @summary Get the admin overview metrics
  */
-export const getAdminSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminSummary> => {
-
-  return customFetch<AdminSummary>(getGetAdminSummaryUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
+export const getAdminSummary = async (
+  params?: GetAdminSummaryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AdminSummary> => {
+  if (params && typeof params === "object" && ("signal" in params || "headers" in params || "method" in params)) {
+    return customFetch<AdminSummary>(getGetAdminSummaryUrl(), {
+      ...(params as Parameters<typeof customFetch>[1]),
+      method: "GET",
+    });
   }
-);}
+  return customFetch<AdminSummary>(getGetAdminSummaryUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminSummaryQueryKey = (params?: GetAdminSummaryParams) => {
+  return [`/api/admin/summary`, ...(params ? [params] : [])] as const;
+};
 
 
-
-
-
-export const getGetAdminSummaryQueryKey = () => {
-    return [
-    `/api/admin/summary`
-    ] as const;
-    }
-
-
-export const getGetAdminSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getAdminSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetAdminSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getAdminSummary>>, TError = ErrorType<unknown>>(params?: GetAdminSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetAdminSummaryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminSummaryQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminSummary>>> = ({ signal }) => getAdminSummary({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminSummary>>> = ({ signal }) => getAdminSummary(params, { signal, ...requestOptions });
 
 
 
@@ -1056,11 +1060,12 @@ export type GetAdminSummaryQueryError = ErrorType<unknown>
  */
 
 export function useGetAdminSummary<TData = Awaited<ReturnType<typeof getAdminSummary>>, TError = ErrorType<unknown>>(
+  params?: GetAdminSummaryParams,
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetAdminSummaryQueryOptions(options)
+  const queryOptions = getGetAdminSummaryQueryOptions(params, options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

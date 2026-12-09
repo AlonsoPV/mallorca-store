@@ -3714,7 +3714,17 @@ router.post("/admin/inventory/import", async (req, res): Promise<void> => {
   res.json({ imported, errors: [], jobId: job.id });
 });
 
+const summaryQuery = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
 router.get("/admin/summary", async (_req, res): Promise<void> => {
+  const parsedSummary = summaryQuery.safeParse(_req.query);
+  if (!parsedSummary.success) {
+    res.status(400).json({ error: parsedSummary.error.message });
+    return;
+  }
   const branchIds = await getAccessibleBranchIds(_req);
   const branchScope = branchIds
     ? (branchIds.length ? inArray(branchProductsTable.branchId, branchIds) : sql`false`)
@@ -3723,7 +3733,19 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
     ? (branchIds.length ? inArray(ordersTable.branchId, branchIds) : sql`false`)
     : undefined;
 
-  const { from: startOfToday, to: startOfTomorrow, dateStr: salesDate } = todayMexicoRange();
+  const todayRange = todayMexicoRange();
+  const fromStr =
+    parsedSummary.data.from && /^\d{4}-\d{2}-\d{2}$/.test(parsedSummary.data.from)
+      ? parsedSummary.data.from
+      : todayRange.dateStr;
+  const toStr =
+    parsedSummary.data.to && /^\d{4}-\d{2}-\d{2}$/.test(parsedSummary.data.to)
+      ? parsedSummary.data.to
+      : fromStr;
+  // Inclusive calendar days in CDMX → [start, endExclusive)
+  const rangeStart = mexicoDayStart(fromStr);
+  const rangeEnd = mexicoDayEndExclusive(toStr);
+  const salesDate = fromStr === toStr ? fromStr : `${fromStr}/${toStr}`;
   const now = new Date();
   const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
 
@@ -3760,7 +3782,7 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
 
   const [orderCounts] = await db
     .select({
-      ordersToday: sql<number>`count(*) filter (where ${ordersTable.scheduledStart} >= ${startOfToday} and ${ordersTable.scheduledStart} < ${startOfTomorrow} and ${ordersTable.status} <> 'cancelled')::int`,
+      ordersToday: sql<number>`count(*) filter (where ${ordersTable.scheduledStart} >= ${rangeStart} and ${ordersTable.scheduledStart} < ${rangeEnd} and ${ordersTable.status} <> 'cancelled')::int`,
       ordersPending: sql<number>`count(*) filter (where ${ordersTable.status} in ('pending_payment','confirmed','paid','preparing','ready'))::int`,
       ordersNextHour: sql<number>`count(*) filter (where ${ordersTable.scheduledStart} >= ${now} and ${ordersTable.scheduledStart} < ${inOneHour} and ${ordersTable.status} <> 'cancelled' and ${ordersTable.status} <> 'completed')::int`,
     })
@@ -3768,13 +3790,13 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
     .where(orderBranchScope);
 
   const confirmedSales = await queryConfirmedSalesTotals({
-    from: startOfToday,
-    to: startOfTomorrow,
+    from: rangeStart,
+    to: rangeEnd,
     branchIds,
   });
   const opportunities = await queryOpportunityMetrics({
-    from: startOfToday,
-    to: startOfTomorrow,
+    from: rangeStart,
+    to: rangeEnd,
     branchIds,
   });
 
