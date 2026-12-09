@@ -91,8 +91,12 @@ function alertScore(row: BranchReport) {
 function downloadCsv(rows: BranchReport[], from: string, to: string) {
   const header = [
     "Sucursal",
-    "Pedidos",
-    "Ingresos",
+    "Pedidos confirmados",
+    "Ingresos confirmados",
+    "Ticket promedio",
+    "Neto",
+    "Neto pendiente",
+    "Base fecha",
     "Unidades inventario",
     "Valor inventario",
     "Stock bajo",
@@ -103,6 +107,10 @@ function downloadCsv(rows: BranchReport[], from: string, to: string) {
       `"${r.branchName.replace(/"/g, '""')}"`,
       r.orderCount,
       r.revenue,
+      r.avgTicket ?? (r.orderCount ? Number(r.revenue) / r.orderCount : 0),
+      r.netRevenue ?? "",
+      r.netPending ? "si" : "no",
+      r.dateBasis ?? "paid_at",
       r.inventoryCount,
       r.inventoryValue,
       r.lowStockCount,
@@ -195,7 +203,7 @@ export default function AdminReports() {
       <AdminPageShell>
         <AdminPageHeader
           title="Reportes"
-          description="Comparativo operativo por sucursal: ventas, pedidos e inventario."
+          description="Ingresos confirmados por fecha de pago (CDMX). Pedidos sin cobro verificado no suman."
           actions={
             <Button
               variant="outline"
@@ -271,15 +279,15 @@ export default function AdminReports() {
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Kpi
-                label="Ingresos"
+                label="Ingresos confirmados"
                 value={money(totals.revenue)}
-                hint={periodLabel}
+                hint={`${periodLabel} · por fecha de pago`}
                 icon={<ArrowUpRight className="h-4 w-4" />}
               />
               <Kpi
-                label="Pedidos"
+                label="Pedidos cobrados"
                 value={totals.orders}
-                hint={`${totals.branches} sucursales`}
+                hint={`Ticket prom. ${money(totals.orders ? totals.revenue / totals.orders : 0)}`}
                 icon={<ShoppingCart className="h-4 w-4" />}
               />
               <Kpi
@@ -465,7 +473,7 @@ export default function AdminReports() {
 
                 <p className="flex items-start gap-2 text-xs text-muted-foreground">
                   <ArrowDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  Ingresos y pedidos excluyen cancelados. Inventario refleja el stock actual (no histórico del periodo).
+                  Ingresos y pedidos = ventas confirmadas (pago verificado, ambiente live, fecha de pago CDMX). Sandbox y pendientes no suman. Inventario refleja el stock actual.
                 </p>
               </>
             )}

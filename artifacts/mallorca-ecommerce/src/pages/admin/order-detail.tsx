@@ -1026,6 +1026,27 @@ export default function AdminOrderDetail() {
                         {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}
                       </dd>
                     </div>
+                    {(order as { saleClassificationLabel?: string; isConfirmedSale?: boolean })
+                      .saleClassificationLabel ? (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Contabilización</dt>
+                        <dd className="text-right">
+                          <span
+                            className={cn(
+                              "inline-block border px-2 py-0.5 text-[11px] font-medium",
+                              (order as { isConfirmedSale?: boolean }).isConfirmedSale
+                                ? "border-emerald-700/40 bg-emerald-50 text-emerald-950"
+                                : "border-border bg-muted/40 text-foreground",
+                            )}
+                          >
+                            {
+                              (order as { saleClassificationLabel?: string })
+                                .saleClassificationLabel
+                            }
+                          </span>
+                        </dd>
+                      </div>
+                    ) : null}
                     {order.paidAt ? (
                       <div className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">Fecha captura</dt>

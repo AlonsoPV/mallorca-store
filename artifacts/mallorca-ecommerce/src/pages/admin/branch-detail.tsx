@@ -369,7 +369,7 @@ export default function AdminBranchDetail() {
                     goTo: TAB.pedidos,
                   },
                   {
-                    label: "Ventas hoy",
+                    label: "Ventas confirmadas hoy",
                     value: formatPriceMx(summary?.salesToday ?? 0),
                     goTo: TAB.pedidos,
                   },

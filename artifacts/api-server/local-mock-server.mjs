@@ -25,6 +25,27 @@ const PORT = Number(process.env.PORT || 8080);
 const localObjects = new Map();
 const productImportAttempts = new Map();
 
+function isMockConfirmedSale(order) {
+  const status = order.paymentStatus || "unpaid";
+  if (!["paid", "refunded", "partially_refunded"].includes(status)) return false;
+  if (String(order.paymentLinkUrl || "").includes("sandbox")) return false;
+  if (order.paymentEnvironment === "sandbox") return false;
+  const method = order.paymentMethod || "";
+  if (["PAYPAL", "MERCADO_PAGO", "PAYMENT_LINK", "ONLINE"].includes(method)) {
+    return (
+      order.paymentEnvironment === "live" &&
+      Boolean(order.providerPaymentId || order.providerCheckoutId || order.paymentReference) &&
+      Boolean(order.paidAt)
+    );
+  }
+  return Boolean(order.paidAt);
+}
+
+function mockSaleGross(order) {
+  const paid = Number(order.amountPaid || 0);
+  return paid > 0 ? paid : Number(order.total || 0);
+}
+
 const hours = [
   "monday",
   "tuesday",
@@ -1885,7 +1906,21 @@ const server = http.createServer(async (req, res) => {
           count + product.availability.filter((row) => row.alertState && row.alertState !== "NORMAL").length,
         0,
       ),
-      salesToday: todayOrders.reduce((sum, o) => sum + o.total, 0),
+      salesToday: todayOrders.filter(isMockConfirmedSale).reduce((sum, o) => sum + mockSaleGross(o), 0),
+      confirmedSalesToday: todayOrders.filter(isMockConfirmedSale).reduce((sum, o) => sum + mockSaleGross(o), 0),
+      confirmedOrdersToday: todayOrders.filter(isMockConfirmedSale).length,
+      dateBasis: "paid_at",
+      timezone: "America/Mexico_City",
+      opportunities: {
+        pendingPaymentOrders: orders.filter((o) => o.paymentStatus === "unpaid" && o.status === "pending_payment").length,
+        processingOrders: orders.filter((o) => o.paymentStatus === "processing").length,
+        reconcileOrders: orders.filter((o) => o.paymentStatus === "partially_paid").length,
+        cancelledUnpaidOrders: orders.filter((o) => o.status === "cancelled" && o.paymentStatus !== "paid").length,
+        sandboxOrders: orders.filter((o) => String(o.paymentLinkUrl || "").includes("sandbox")).length,
+        potentialAmount: orders
+          .filter((o) => ["unpaid", "processing", "partially_paid"].includes(o.paymentStatus || "unpaid") && o.status !== "cancelled")
+          .reduce((sum, o) => sum + Number(o.total || 0), 0),
+      },
       branchSummaries: branches.map((b) => ({
         branchId: b.id,
         branchName: b.name,
@@ -2025,7 +2060,8 @@ const server = http.createServer(async (req, res) => {
         futureOrdersCount: 0,
         summary: {
           ordersToday: b.ordersToday || 0,
-          salesToday: branchOrders.reduce((sum, o) => sum + (o.total || 0), 0),
+          salesToday: branchOrders.filter(isMockConfirmedSale).reduce((sum, o) => sum + mockSaleGross(o), 0),
+          dateBasis: "paid_at",
           alertsOpen: b.alertsOpen || 0,
           outOfStock: 0,
           lowStockProducts: products
@@ -3118,6 +3154,40 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && path === "/api/admin/reports/sales-reconciliation") {
+    if (!requireLocalAuth(req, res)) return;
+    const issues = orders
+      .filter((o) => {
+        if (o.paymentStatus === "paid" && String(o.paymentLinkUrl || "").includes("sandbox")) return true;
+        if (o.paymentStatus === "processing") return true;
+        if (o.paymentStatus === "paid" && !o.paidAt) return true;
+        if (o.orderNumber === "M-E5B70F2162349929") return true;
+        return false;
+      })
+      .slice(0, 50)
+      .map((o) => ({
+        orderId: o.id,
+        orderNumber: o.orderNumber,
+        issue: o.paymentStatus === "processing" ? "payment_processing" : "reconcile",
+        paymentStatus: o.paymentStatus,
+        status: o.status,
+        paymentMethod: o.paymentMethod ?? null,
+        total: Number(o.total || 0),
+        amountPaid: Number(o.amountPaid || 0),
+        paymentEnvironment: o.paymentEnvironment ?? null,
+        paidAt: o.paidAt ?? null,
+        createdAt: o.createdAt,
+      }));
+    send(res, 200, {
+      dateBasis: "paid_at",
+      timezone: "America/Mexico_City",
+      mutated: false,
+      count: issues.length,
+      issues,
+    });
+    return;
+  }
+
   if (req.method === "GET" && path === "/api/admin/reports/branches") {
     if (!requireLocalAuth(req, res)) return;
     const from = url.searchParams.get("from");
@@ -3134,9 +3204,12 @@ const server = http.createServer(async (req, res) => {
       200,
       branches.map((b) => {
         const branchOrders = orders.filter(
-          (o) => o.branchId === b.id && o.status !== "cancelled" && inRange(o.createdAt || o.scheduledStart),
+          (o) =>
+            o.branchId === b.id &&
+            isMockConfirmedSale(o) &&
+            inRange(o.paidAt || o.createdAt || o.scheduledStart),
         );
-        const revenue = branchOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+        const revenue = branchOrders.reduce((sum, o) => sum + mockSaleGross(o), 0);
         const low = b.id === 2 ? 1 : 0;
         const out = 0;
         const inventoryCount = products.length * (b.id === 2 ? 12 : 20);
@@ -3149,6 +3222,8 @@ const server = http.createServer(async (req, res) => {
           branchName: b.name,
           orderCount: branchOrders.length,
           revenue: String(revenue),
+          avgTicket: branchOrders.length ? revenue / branchOrders.length : 0,
+          dateBasis: "paid_at",
           inventoryCount,
           inventoryValue: String(inventoryValue),
           lowStockCount: low,

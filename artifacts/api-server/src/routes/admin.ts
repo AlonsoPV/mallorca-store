@@ -130,6 +130,15 @@ import {
 } from "../lib/inventory-commit-recovery";
 import { fulfillmentSchedule, isValidSlotTime, mexicoDate } from "../lib/fulfillment-schedule";
 import { getMailboxCatalog, upsertMailbox } from "../lib/mailboxes";
+import {
+  mexicoDayEndExclusive,
+  mexicoDayStart,
+  queryConfirmedSalesByBranch,
+  queryConfirmedSalesTotals,
+  queryOpportunityMetrics,
+  querySalesReconciliationIssues,
+  todayMexicoRange,
+} from "../lib/sales/confirmed-sales";
 import { deleteStoreMenu, listStoreMenus, saveStoreMenu } from "../lib/store-menus";
 import {
   createHomeCarouselSlide,
@@ -2781,13 +2790,17 @@ router.get("/admin/branches/:id", async (req, res): Promise<void> => {
     db.select().from(branchAuditLogsTable).where(eq(branchAuditLogsTable.branchId, branchId)).orderBy(desc(branchAuditLogsTable.createdAt)).limit(50),
   ]);
 
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const end = new Date(start); end.setDate(end.getDate() + 1);
+  const { from: dayFrom, to: dayTo } = todayMexicoRange();
   const todayOrders = orders.filter((o) => {
     const d = new Date(o.scheduledStart ?? o.createdAt);
-    return d >= start && d < end && o.status !== "cancelled";
+    return d >= dayFrom && d < dayTo && o.status !== "cancelled";
   });
-  const salesToday = todayOrders.reduce((s, o) => s + Number(o.total ?? 0), 0);
+  const confirmedToday = await queryConfirmedSalesTotals({
+    from: dayFrom,
+    to: dayTo,
+    branchIds: [branchId],
+  });
+  const salesToday = confirmedToday.grossRevenue;
   const outOfStock = inventory.filter((r) => (r.configuration.inventory ?? 0) <= 0).length;
   const lowStock = inventory.filter((r) => {
     const inv = r.configuration.inventory ?? 0;
@@ -2830,6 +2843,14 @@ router.get("/admin/branches/:id", async (req, res): Promise<void> => {
     summary: {
       ordersToday: todayOrders.length,
       salesToday,
+      confirmedOrdersToday: confirmedToday.orderCount,
+      confirmedSalesToday: confirmedToday.grossRevenue,
+      netSalesToday: confirmedToday.netRevenue,
+      netPendingCount: confirmedToday.netPendingCount,
+      piecesSoldToday: confirmedToday.piecesSold,
+      avgTicketToday: confirmedToday.avgTicket,
+      dateBasis: "paid_at",
+      timezone: "America/Mexico_City",
       alertsOpen: alerts.filter((a) => !a.alert.resolvedAt).length,
       outOfStock,
       lowStockProducts: lowStock.slice(0, 8).map((r) => r.product.name),
@@ -2848,34 +2869,87 @@ router.get("/admin/reports/branches", async (req, res): Promise<void> => {
   const parsed = reportQuery.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
   const ids = await getAccessibleBranchIds(req);
-  const dateFilters: ReturnType<typeof sql>[] = [];
-  if (parsed.data.from) {
-    const from = /^\d{4}-\d{2}-\d{2}$/.test(parsed.data.from)
-      ? new Date(`${parsed.data.from}T00:00:00-06:00`)
-      : new Date(parsed.data.from);
-    dateFilters.push(sql`${ordersTable.createdAt} >= ${from}`);
-  }
-  if (parsed.data.to) {
-    // Accept exclusive ISO or date-only (treat date-only as start of that day exclusive upper bound already provided by clients).
-    const to = /^\d{4}-\d{2}-\d{2}$/.test(parsed.data.to)
-      ? new Date(`${parsed.data.to}T00:00:00-06:00`)
-      : new Date(parsed.data.to);
-    dateFilters.push(sql`${ordersTable.createdAt} < ${to}`);
-  }
+  const fromStr = parsed.data.from;
+  const toStr = parsed.data.to;
+  const todayCdMx = todayMexicoRange().dateStr;
+  const from = fromStr
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(fromStr) ? mexicoDayStart(fromStr) : new Date(fromStr))
+    : mexicoDayStart("1970-01-01");
+  // Clients send exclusive upper bound (date-only = start of that CDMX day).
+  const to = toStr
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(toStr) ? mexicoDayStart(toStr) : new Date(toStr))
+    : mexicoDayEndExclusive(todayCdMx);
   const branchFilter = ids ? (ids.length ? inArray(branchesTable.id, ids) : sql`false`) : undefined;
   const branches = await db.select({ id: branchesTable.id, name: branchesTable.name }).from(branchesTable).where(branchFilter).orderBy(branchesTable.id);
+  const salesByBranch = await queryConfirmedSalesByBranch({
+    from,
+    to,
+    branchIds: ids,
+  });
+  const salesMap = new Map(salesByBranch.map((row) => [row.branchId, row]));
   const rows = await Promise.all(branches.map(async (branch) => {
-    const [sales] = await db.select({ orderCount: sql<number>`count(*)::int`, revenue: sql<string>`coalesce(sum(${ordersTable.total}), 0)::numeric` })
-      .from(ordersTable).where(and(eq(ordersTable.branchId, branch.id), sql`${ordersTable.status} <> 'cancelled'`, ...dateFilters));
+    const sales = salesMap.get(branch.id) ?? {
+      orderCount: 0,
+      revenue: 0,
+      netRevenue: null,
+      netPending: false,
+      avgTicket: 0,
+    };
     const [stock] = await db.select({
       inventoryCount: sql<number>`coalesce(sum(${branchProductsTable.inventory}), 0)::int`,
       inventoryValue: sql<string>`coalesce(sum(${branchProductsTable.inventory} * coalesce(${branchProductsTable.priceOverride}, ${productsTable.price})), 0)::numeric`,
       lowStockCount: sql<number>`count(*) filter (where ${branchProductsTable.inventory} > 0 and ${branchProductsTable.inventory} <= ${branchProductsTable.minStock})::int`,
       outOfStockCount: sql<number>`count(*) filter (where ${branchProductsTable.inventory} = 0)::int`,
     }).from(branchProductsTable).innerJoin(productsTable, eq(branchProductsTable.productId, productsTable.id)).where(eq(branchProductsTable.branchId, branch.id));
-    return { branchId: branch.id, branchName: branch.name, ...sales, ...stock };
+    return {
+      branchId: branch.id,
+      branchName: branch.name,
+      orderCount: sales.orderCount,
+      revenue: String(sales.revenue),
+      netRevenue: sales.netRevenue == null ? null : String(sales.netRevenue),
+      netPending: sales.netPending,
+      avgTicket: sales.avgTicket,
+      dateBasis: "paid_at" as const,
+      ...stock,
+    };
   }));
   res.json(rows);
+});
+
+router.get("/admin/reports/sales-reconciliation", async (req, res): Promise<void> => {
+  const user = await getRequestUser(req);
+  if (!user || user.role !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  const ids = await getAccessibleBranchIds(req);
+  const orderNumber =
+    typeof req.query.orderNumber === "string" && req.query.orderNumber.trim()
+      ? req.query.orderNumber.trim()
+      : undefined;
+  const issues = await querySalesReconciliationIssues({
+    branchIds: ids,
+    orderNumber,
+    limit: orderNumber ? 50 : 200,
+  });
+  // Ensure the known historical case is visible in the default report.
+  if (!orderNumber) {
+    const known = await querySalesReconciliationIssues({
+      branchIds: ids,
+      orderNumber: "M-E5B70F2162349929",
+      limit: 5,
+    });
+    for (const row of known) {
+      if (!issues.some((i) => i.orderId === row.orderId)) issues.push(row);
+    }
+  }
+  res.json({
+    dateBasis: "paid_at",
+    timezone: "America/Mexico_City",
+    mutated: false,
+    count: issues.length,
+    issues,
+  });
 });
 
 router.patch("/admin/branches/:id", async (req, res): Promise<void> => {
@@ -3649,10 +3723,7 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
     ? (branchIds.length ? inArray(ordersTable.branchId, branchIds) : sql`false`)
     : undefined;
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const startOfTomorrow = new Date(startOfToday);
-  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+  const { from: startOfToday, to: startOfTomorrow, dateStr: salesDate } = todayMexicoRange();
   const now = new Date();
   const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
 
@@ -3692,10 +3763,20 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
       ordersToday: sql<number>`count(*) filter (where ${ordersTable.scheduledStart} >= ${startOfToday} and ${ordersTable.scheduledStart} < ${startOfTomorrow} and ${ordersTable.status} <> 'cancelled')::int`,
       ordersPending: sql<number>`count(*) filter (where ${ordersTable.status} in ('pending_payment','confirmed','paid','preparing','ready'))::int`,
       ordersNextHour: sql<number>`count(*) filter (where ${ordersTable.scheduledStart} >= ${now} and ${ordersTable.scheduledStart} < ${inOneHour} and ${ordersTable.status} <> 'cancelled' and ${ordersTable.status} <> 'completed')::int`,
-      salesToday: sql<string>`coalesce(sum(${ordersTable.total}) filter (where ${ordersTable.scheduledStart} >= ${startOfToday} and ${ordersTable.scheduledStart} < ${startOfTomorrow} and ${ordersTable.status} <> 'cancelled'), 0)::numeric`,
     })
     .from(ordersTable)
     .where(orderBranchScope);
+
+  const confirmedSales = await queryConfirmedSalesTotals({
+    from: startOfToday,
+    to: startOfTomorrow,
+    branchIds,
+  });
+  const opportunities = await queryOpportunityMetrics({
+    from: startOfToday,
+    to: startOfTomorrow,
+    branchIds,
+  });
 
   const [alertCount] = await db
     .select({ alertsCount: sql<number>`count(*)::int` })
@@ -3738,7 +3819,18 @@ router.get("/admin/summary", async (_req, res): Promise<void> => {
       ordersPending: orderCounts?.ordersPending ?? 0,
       ordersNextHour: orderCounts?.ordersNextHour ?? 0,
       alertsCount: alertCount?.alertsCount ?? 0,
-      salesToday: Number(orderCounts?.salesToday ?? 0),
+      // salesToday = confirmed gross only (paid_at, live evidence).
+      salesToday: confirmedSales.grossRevenue,
+      confirmedSalesToday: confirmedSales.grossRevenue,
+      confirmedOrdersToday: confirmedSales.orderCount,
+      netSalesToday: confirmedSales.netRevenue,
+      netPendingCount: confirmedSales.netPendingCount,
+      piecesSoldToday: confirmedSales.piecesSold,
+      avgTicketToday: confirmedSales.avgTicket,
+      salesDate: salesDate,
+      dateBasis: "paid_at",
+      timezone: "America/Mexico_City",
+      opportunities,
       branchSummaries,
     }),
   );

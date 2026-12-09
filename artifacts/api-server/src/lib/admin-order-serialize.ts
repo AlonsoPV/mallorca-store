@@ -68,6 +68,7 @@ export async function loadAdminOrder(orderId: string) {
       providerCheckoutId: orderPaymentsTable.providerCheckoutId,
       providerPaymentId: orderPaymentsTable.providerPaymentId,
       environment: orderPaymentsTable.environment,
+      paidAt: orderPaymentsTable.paidAt,
       grossAmount: orderPaymentsTable.grossAmount,
       paypalFee: orderPaymentsTable.paypalFee,
       netAmount: orderPaymentsTable.netAmount,

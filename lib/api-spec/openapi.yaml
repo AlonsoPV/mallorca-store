@@ -2497,6 +2497,35 @@ components:
           type: integer
         salesToday:
           type: number
+          description: Confirmed gross revenue for today (paid_at, live evidence only)
+        confirmedSalesToday:
+          type: number
+        confirmedOrdersToday:
+          type: integer
+        netSalesToday:
+          type: number
+          nullable: true
+        netPendingCount:
+          type: integer
+        piecesSoldToday:
+          type: integer
+        avgTicketToday:
+          type: number
+        salesDate:
+          type: string
+        dateBasis:
+          type: string
+        timezone:
+          type: string
+        opportunities:
+          type: object
+          properties:
+            pendingPaymentOrders: { type: integer }
+            processingOrders: { type: integer }
+            reconcileOrders: { type: integer }
+            cancelledUnpaidOrders: { type: integer }
+            sandboxOrders: { type: integer }
+            potentialAmount: { type: number }
         branchSummaries:
           type: array
           items:
@@ -3230,7 +3259,13 @@ components:
         branchId: { type: integer }
         branchName: { type: string }
         orderCount: { type: integer }
-        revenue: { type: string }
+        revenue:
+          type: string
+          description: Confirmed gross by paid_at
+        netRevenue: { type: string, nullable: true }
+        netPending: { type: boolean }
+        avgTicket: { type: number }
+        dateBasis: { type: string }
         inventoryCount: { type: integer }
         inventoryValue: { type: string }
         lowStockCount: { type: integer }

@@ -11,6 +11,10 @@ export interface BranchReport {
   branchName: string;
   orderCount: number;
   revenue: string;
+  netRevenue?: string | null;
+  netPending?: boolean;
+  avgTicket?: number;
+  dateBasis?: string;
   inventoryCount: number;
   inventoryValue: string;
   lowStockCount: number;

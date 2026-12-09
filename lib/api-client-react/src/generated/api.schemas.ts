@@ -1005,6 +1005,15 @@ export interface BranchSummary {
   lowStockProducts: number;
 }
 
+export interface AdminSummaryOpportunities {
+  pendingPaymentOrders: number;
+  processingOrders: number;
+  reconcileOrders: number;
+  cancelledUnpaidOrders: number;
+  sandboxOrders: number;
+  potentialAmount: number;
+}
+
 export interface AdminSummary {
   totalProducts: number;
   activeProducts: number;
@@ -1016,7 +1025,18 @@ export interface AdminSummary {
   ordersPending: number;
   ordersNextHour: number;
   alertsCount: number;
+  /** Confirmed gross revenue (paid_at / live evidence). */
   salesToday: number;
+  confirmedSalesToday?: number;
+  confirmedOrdersToday?: number;
+  netSalesToday?: number | null;
+  netPendingCount?: number;
+  piecesSoldToday?: number;
+  avgTicketToday?: number;
+  salesDate?: string;
+  dateBasis?: string;
+  timezone?: string;
+  opportunities?: AdminSummaryOpportunities;
   branchSummaries: BranchSummary[];
 }
 
@@ -2109,6 +2129,10 @@ export interface BranchReport {
   branchName: string;
   orderCount: number;
   revenue: string;
+  netRevenue?: string | null;
+  netPending?: boolean;
+  avgTicket?: number;
+  dateBasis?: string;
   inventoryCount: number;
   inventoryValue: string;
   lowStockCount: number;

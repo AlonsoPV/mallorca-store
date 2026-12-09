@@ -1,4 +1,5 @@
 import { isLivePayPalUrl, isSandboxPayPalUrl } from "./payments/sandbox-lock.ts";
+import { classifySale, type SaleClassification } from "./sales/confirmed-sales-core.ts";
 
 type OrderItemRow = {
   id: number;
@@ -122,6 +123,7 @@ export function serializeAdminOrder(
     providerCheckoutId?: string | null;
     providerPaymentId?: string | null;
     environment?: string | null;
+    paidAt?: Date | null;
     grossAmount?: number | null;
     paypalFee?: number | null;
     netAmount?: number | null;
@@ -144,6 +146,21 @@ export function serializeAdminOrder(
   const feePresent = payment?.paypalFee != null && Number.isFinite(Number(payment.paypalFee));
   const netPresent = payment?.netAmount != null && Number.isFinite(Number(payment.netAmount));
   const captureCompleted = order.paymentStatus === "paid";
+  const sale = classifySale({
+    paymentStatus: order.paymentStatus,
+    paymentMethod: order.paymentMethod,
+    paymentLinkUrl: order.paymentLinkUrl,
+    amountPaid: order.amountPaid,
+    total: order.total,
+    paidAt: order.paidAt,
+    status: order.status,
+    paymentEnvironment,
+    providerPaymentId: payment?.providerPaymentId ?? order.paymentReference,
+    providerCheckoutId: payment?.providerCheckoutId,
+    paymentPaidAt: payment?.paidAt ?? order.paidAt,
+    netAmount: payment?.netAmount,
+    paypalFee: payment?.paypalFee,
+  });
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -151,6 +168,9 @@ export function serializeAdminOrder(
     orderSource: order.orderSource ?? "STOREFRONT",
     status: order.status,
     paymentStatus: order.paymentStatus,
+    saleClassification: sale.classification as SaleClassification,
+    saleClassificationLabel: sale.label,
+    isConfirmedSale: sale.isConfirmedSale,
     paymentMethod: order.paymentMethod ?? null,
     paymentReference: order.paymentReference ?? payment?.providerPaymentId ?? null,
     providerCheckoutId: payment?.providerCheckoutId ?? null,

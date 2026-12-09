@@ -139,13 +139,45 @@ export default function AdminDashboard() {
             />
             <ActionCard
               href="/admin/reportes"
-              title="Ventas"
-              primary={formatPriceMx(summary.salesToday)}
-              secondary={<p>hoy</p>}
+              title="Ventas confirmadas"
+              primary={formatPriceMx(summary.confirmedSalesToday ?? summary.salesToday)}
+              secondary={
+                <>
+                  <p>
+                    {(summary.confirmedOrdersToday ?? 0)} pedidos · ticket{" "}
+                    {formatPriceMx(summary.avgTicketToday ?? 0)}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Hoy · CDMX · por fecha de pago
+                  </p>
+                </>
+              }
               icon={<CalendarDays className="h-4 w-4" />}
             />
           </div>
         </div>
+
+        {summary.opportunities ? (
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+            <h2 className="text-sm font-semibold tracking-tight">Pedidos y oportunidades</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              No suman a ingresos. Potencial pendiente:{" "}
+              {formatPriceMx(summary.opportunities.potentialAmount)}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <OpportunityStat label="Pendiente de pago" value={summary.opportunities.pendingPaymentOrders} />
+              <OpportunityStat label="En verificación" value={summary.opportunities.processingOrders} />
+              <OpportunityStat label="Conciliación" value={summary.opportunities.reconcileOrders} />
+              <OpportunityStat label="Cancelados sin cobro" value={summary.opportunities.cancelledUnpaidOrders} />
+              <OpportunityStat label="Sandbox" value={summary.opportunities.sandboxOrders} />
+            </div>
+            {(summary.netPendingCount ?? 0) > 0 ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {summary.netPendingCount} ventas confirmadas con comisión neta pendiente (no inventada).
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
         <div className="flex flex-wrap gap-3">
           <Button asChild className="rounded-none">
@@ -403,5 +435,16 @@ function ActionCard({
         </div>
       </div>
     </Link>
+  );
+}
+
+function OpportunityStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+    </div>
   );
 }
