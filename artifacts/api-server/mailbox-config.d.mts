@@ -1,4 +1,11 @@
-export const MAILBOX_ROLES: readonly ["system", "customer", "branch", "contact", "careers"];
+export const MAILBOX_ROLES: readonly [
+  "system",
+  "customer",
+  "branch",
+  "stock",
+  "contact",
+  "careers",
+];
 export const DEFAULT_SMTP_HOST: string;
 export const DEFAULT_SMTP_PORT: number;
 export const DEV_SYSTEM_EMAIL: string;
@@ -8,6 +15,7 @@ export type MailboxRole = (typeof MAILBOX_ROLES)[number];
 export type RecipientMode =
   | "customer_order"
   | "branch_notice"
+  | "stock_alert"
   | "manual"
   | "reply_to"
   | "sender_only";
@@ -32,6 +40,7 @@ export type MailboxCatalog = {
   ready: boolean;
   customerReady: boolean;
   branchReady: boolean;
+  stockReady: boolean;
   source: "app" | "env" | "partial" | "none";
   mailboxes: PublicMailbox[];
 };
@@ -49,6 +58,7 @@ export type MailboxUpdateInput = {
   notifyGeneralEmail?: boolean;
 };
 
+export function isBranchStyleRoutingRole(role: unknown): boolean;
 export function isMailboxRole(value: unknown): value is MailboxRole;
 export function recipientModeForRole(role: string): RecipientMode;
 export function formatMailboxFrom(address?: string | null, displayName?: string | null): string;
@@ -66,6 +76,7 @@ export function listPublicMailboxes(rows?: unknown[]): {
 export function mailboxesReady(mailboxes?: PublicMailbox[]): boolean;
 export function customerReceiptReady(mailboxes?: PublicMailbox[]): boolean;
 export function branchNoticeReady(mailboxes?: PublicMailbox[]): boolean;
+export function stockAlertReady(mailboxes?: PublicMailbox[]): boolean;
 export function catalogMailboxes(
   storedRows?: unknown[],
   envSeeds?: unknown[],

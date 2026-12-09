@@ -196,7 +196,7 @@ export function OrdersAgendaView({
                     </time>
                     {isNextSlot ? (
                       <span className="font-sans text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--mallorca-red,#c43b2b)]">
-                        Próximo pedido
+                        Siguiente pedido
                       </span>
                     ) : null}
                   </span>

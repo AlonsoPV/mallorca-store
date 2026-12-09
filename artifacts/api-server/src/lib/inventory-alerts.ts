@@ -24,8 +24,22 @@ import {
   isAlertTypeEnabled,
   resolveAlertChannels,
 } from "./notification-prefs.ts";
+import { notifyStockAlertByEmail } from "./stock-alert-email.ts";
 
 type Executor = typeof db | any;
+
+function queueStockAlertEmail(input: Parameters<typeof notifyStockAlertByEmail>[0]) {
+  void notifyStockAlertByEmail(input).then(async (result) => {
+    if (!result.sent) return;
+    try {
+      await writeAlertEvent(db, input.alertId, "EMAIL_SENT", null, {
+        recipients: result.recipients,
+      });
+    } catch {
+      /* ignore */
+    }
+  });
+}
 
 async function reservedForBranchProduct(
   executor: Executor,
@@ -275,6 +289,16 @@ export async function applyInventoryAlert(
         /* notification must not block */
       }
     }
+    queueStockAlertEmail({
+      alertId: alert.id,
+      branchId: bp.branchId,
+      branchName: branch?.name ?? "Sucursal",
+      productName: productName ?? "Producto",
+      alertType,
+      message,
+      availableStock: available,
+      responsibleEmail: recipient?.email ?? branch?.managerEmail,
+    });
   } catch {
     /* unique conflict = idempotent skip */
   }
@@ -366,6 +390,23 @@ export async function createManualAlert(input: {
       /* ignore */
     }
   }
+
+  const [product] = await db
+    .select({ name: productsTable.name })
+    .from(productsTable)
+    .where(eq(productsTable.id, input.productId))
+    .limit(1);
+
+  voidStockAlertEmail({
+    alertId: alert.id,
+    branchId: bp.branchId,
+    branchName: branch?.name ?? "Sucursal",
+    productName: product?.name ?? "Producto",
+    alertType: input.type,
+    message: input.message,
+    availableStock: available,
+    responsibleEmail: assignee?.email ?? branch?.managerEmail,
+  });
 
   return alert;
 }

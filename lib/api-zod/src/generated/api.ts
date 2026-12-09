@@ -4750,8 +4750,18 @@ export const ListBranchAuditParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
-export const ListBranchAuditResponseItem = zod.looseObject({
-
+export const ListBranchAuditResponseItem = zod.object({
+  "id": zod.int(),
+  "branchId": zod.int(),
+  "action": zod.string(),
+  "actionLabel": zod.string(),
+  "actorUserId": zod.string().nullable(),
+  "actorName": zod.string().nullable(),
+  "actorEmail": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "before": zod.record(zod.string(), zod.unknown()).nullable().optional(),
+  "after": zod.record(zod.string(), zod.unknown()).nullable().optional(),
+  "changes": zod.array(zod.string()),
 })
 export const ListBranchAuditResponse = zod.array(ListBranchAuditResponseItem)
 

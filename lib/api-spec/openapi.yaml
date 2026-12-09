@@ -1026,7 +1026,14 @@ paths:
       tags: [admin]
       parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
       responses:
-        "200": { description: Audit log, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "200":
+          description: Branch change history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchAuditEvent"
   /admin/inventory:
     get:
       operationId: listAdminInventory
@@ -2226,6 +2233,23 @@ components:
         copyProductAssignments: { type: boolean, default: false }
         copyTeamStructure: { type: boolean, default: false }
       required: [name, branchCode]
+    BranchAuditEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        branchId: { type: integer }
+        action: { type: string }
+        actionLabel: { type: string }
+        actorUserId: { type: ["string", "null"] }
+        actorName: { type: ["string", "null"] }
+        actorEmail: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        before: { type: ["object", "null"], additionalProperties: true }
+        after: { type: ["object", "null"], additionalProperties: true }
+        changes:
+          type: array
+          items: { type: string }
+      required: [id, branchId, action, actionLabel, createdAt, changes]
     AdminBranch:
       allOf:
         - $ref: "#/components/schemas/Branch"

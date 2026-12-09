@@ -223,7 +223,7 @@ export default function Store() {
                <div className="grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-6 lg:grid-cols-3 xl:gap-8">
                 {[1, 2, 3, 4, 5, 6].map(i => (
                   <div key={i} className="space-y-4">
-                    <div className="aspect-[4/5] bg-muted animate-pulse" />
+                    <div className="mallorca-product-frame animate-pulse bg-muted" />
                     <div className="h-6 bg-muted animate-pulse w-3/4" />
                     <div className="h-4 bg-muted animate-pulse w-1/2" />
                   </div>

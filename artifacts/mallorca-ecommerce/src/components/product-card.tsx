@@ -113,7 +113,7 @@ export function ProductCard({ product, className, showBranchAvailability = false
   return (
     <article className={cn("group flex flex-col", className)}>
       <Link href={`/producto/${product.slug}`} className="block">
-        <div className="relative aspect-[3/4] overflow-hidden bg-[var(--mallorca-sand)] p-3 sm:aspect-[4/5] sm:p-5 md:p-[25px]">
+        <div className="mallorca-product-frame relative p-3 sm:p-4 md:p-5">
           <ImageWithFallback
             src={product.imageUrl}
             alt={product.name}

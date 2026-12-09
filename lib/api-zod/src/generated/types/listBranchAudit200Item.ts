@@ -6,4 +6,21 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListBranchAudit200Item = { [key: string]: unknown };
+export interface ListBranchAudit200Item {
+  id: number;
+  branchId: number;
+  action: string;
+  actionLabel: string;
+  /** @nullable */
+  actorUserId: string | null;
+  /** @nullable */
+  actorName: string | null;
+  /** @nullable */
+  actorEmail: string | null;
+  createdAt: string;
+  /** @nullable */
+  before?: { [key: string]: unknown } | null;
+  /** @nullable */
+  after?: { [key: string]: unknown } | null;
+  changes: string[];
+}

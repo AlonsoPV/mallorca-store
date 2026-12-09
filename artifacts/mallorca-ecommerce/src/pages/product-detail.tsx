@@ -52,15 +52,19 @@ export default function ProductDetail() {
     return product.availability.find(a => a.branchId === branchId);
   }, [product, branchId]);
 
-  const crossSellIds = (product as any)?.crossSellProductIds as number[] | undefined;
-  const { data: catalogProducts } = useListProducts(undefined, {
-    query: {
-      enabled: Boolean(crossSellIds?.length) && !(product as { crossSellProducts?: unknown[] } | undefined)?.crossSellProducts?.length,
-      queryKey: ["/api/products", "cross-sell"],
+  const crossSellIds = product?.crossSellProductIds;
+  const hasInlineCrossSell = Boolean(product?.crossSellProducts?.length);
+  const { data: catalogProducts } = useListProducts(
+    branchId ? { branchId } : undefined,
+    {
+      query: {
+        enabled: Boolean(crossSellIds?.length) && !hasInlineCrossSell,
+        queryKey: ["/api/products", "cross-sell", branchId ?? "all"],
+      },
     },
-  });
+  );
   const crossSellProducts = useMemo(() => {
-    const fromApi = (product as { crossSellProducts?: typeof catalogProducts })?.crossSellProducts;
+    const fromApi = product?.crossSellProducts;
     if (fromApi?.length) {
       return fromApi.filter((item) => item.id !== product?.id).slice(0, 3);
     }
@@ -281,12 +285,12 @@ export default function ProductDetail() {
 
           <div className="flex min-h-0 flex-1 flex-col gap-5 md:flex-row md:items-stretch md:gap-6 lg:gap-10">
             <div className="flex w-full min-h-0 flex-col gap-2.5 md:w-[52%]">
-              <div className="mallorca-paper-edge group relative h-[min(16rem,38dvh)] overflow-hidden bg-secondary sm:h-[min(20rem,42dvh)] md:h-auto md:min-h-0 md:flex-1">
+              <div className="mallorca-paper-edge mallorca-product-frame group relative w-full overflow-hidden bg-[var(--mallorca-sand)]">
                 <ImageWithFallback
                   key={activeImage}
                   src={activeImage}
                   alt={product.name}
-                  className="h-full w-full object-contain bg-[var(--mallorca-sand)] p-3 transition-transform duration-700 hover:scale-[1.02] sm:p-4"
+                  className="h-full w-full object-contain object-center p-3 transition-transform duration-700 hover:scale-[1.02] sm:p-4 md:p-5"
                   fallback={<div role="img" aria-label={`${product.name}: imagen no disponible`} className="flex h-full w-full items-center justify-center text-muted-foreground"><span className="font-serif italic text-lg">Imagen no disponible</span></div>}
                 />
 
@@ -335,7 +339,7 @@ export default function ProductDetail() {
                         aria-label={`Ver foto ${i + 1}`}
                         onClick={() => setSelectedImageIndex(i)}
                         className={cn(
-                          "relative aspect-square w-[4.25rem] shrink-0 overflow-hidden bg-secondary transition-[opacity,box-shadow] sm:w-20",
+                          "relative aspect-square w-[4.25rem] shrink-0 overflow-hidden bg-[var(--mallorca-sand)] transition-[opacity,box-shadow] sm:w-20",
                           selected
                             ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
                             : "opacity-70 hover:opacity-100",
@@ -344,7 +348,7 @@ export default function ProductDetail() {
                         <ImageWithFallback
                           src={img}
                           alt={`${product.name} ${i + 1}`}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain object-center p-1"
                           fallback={
                             <div
                               role="img"
@@ -578,13 +582,9 @@ export default function ProductDetail() {
               </div>
             </div>
 
-            <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 -mx-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:mt-10 md:flex-wrap md:gap-6 md:overflow-visible md:px-0 md:pb-0">
+            <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-5 md:mt-10 md:grid-cols-3 md:gap-6">
               {crossSellProducts.map((item) => (
-                <ProductCard
-                  key={item.id}
-                  product={item}
-                  className="h-full w-[72vw] max-w-[280px] shrink-0 snap-start sm:max-w-[300px] md:w-[350px] md:max-w-[350px]"
-                />
+                <ProductCard key={item.id} product={item} className="h-full min-w-0" />
               ))}
             </div>
           </div>

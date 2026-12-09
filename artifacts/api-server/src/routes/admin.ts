@@ -232,6 +232,7 @@ import {
   whatsappUrl,
   writeBranchAudit,
 } from "../lib/branch-ops";
+import { serializeBranchAuditEvent } from "../lib/branch-audit";
 
 const router: IRouter = Router();
 
@@ -3211,8 +3212,42 @@ router.post("/admin/branches/:id/duplicate", async (req, res): Promise<void> => 
 router.get("/admin/branches/:id/audit", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || !(await canAccessBranch(req, id))) { res.status(403).json({ error: "Branch access denied" }); return; }
-  const rows = await db.select().from(branchAuditLogsTable).where(eq(branchAuditLogsTable.branchId, id)).orderBy(desc(branchAuditLogsTable.createdAt)).limit(100);
-  res.json(rows);
+  const rows = await db
+    .select({
+      id: branchAuditLogsTable.id,
+      branchId: branchAuditLogsTable.branchId,
+      action: branchAuditLogsTable.action,
+      actorUserId: branchAuditLogsTable.actorUserId,
+      before: branchAuditLogsTable.before,
+      after: branchAuditLogsTable.after,
+      createdAt: branchAuditLogsTable.createdAt,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      email: usersTable.email,
+      username: usersTable.username,
+    })
+    .from(branchAuditLogsTable)
+    .leftJoin(usersTable, eq(usersTable.id, branchAuditLogsTable.actorUserId))
+    .where(eq(branchAuditLogsTable.branchId, id))
+    .orderBy(desc(branchAuditLogsTable.createdAt))
+    .limit(100);
+  res.json(
+    rows.map((row) =>
+      serializeBranchAuditEvent({
+        id: row.id,
+        branchId: row.branchId,
+        action: row.action,
+        actorUserId: row.actorUserId,
+        createdAt: row.createdAt,
+        before: row.before,
+        after: row.after,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        email: row.email,
+        username: row.username,
+      }),
+    ),
+  );
 });
 
 const inventoryQuery = z.object({

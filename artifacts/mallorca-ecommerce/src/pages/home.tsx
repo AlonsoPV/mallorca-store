@@ -544,23 +544,23 @@ export default function Home() {
               aria-label="Productos de temporada"
             >
               {isLoadingSeasonal || !seasonalHero ? (
-                <div className="h-[min(16rem,36dvh)] animate-pulse bg-[var(--mallorca-sand)] sm:h-[min(20rem,42dvh)] md:h-[min(26rem,56dvh)]" />
+                <div className="mallorca-product-frame animate-pulse bg-[var(--mallorca-sand)]" />
               ) : (
                 <Link
                   href={`/producto/${seasonalHero.slug}`}
                   className="relative block overflow-hidden bg-[var(--mallorca-sand)]"
                 >
-                  <div className="flex h-[min(16rem,36dvh)] items-center justify-center bg-[var(--mallorca-sand)] sm:h-[min(20rem,42dvh)] md:h-[min(26rem,56dvh)]">
+                  <div className="mallorca-product-frame flex items-center justify-center bg-[var(--mallorca-sand)]">
                     <ImageWithFallback
                       key={seasonalHero.id}
                       src={seasonalHero.imageUrl || storeSeasonalFallback}
                       alt={seasonalHero.name}
-                      className="mallorca-image max-h-full max-w-full object-contain p-3 transition-transform duration-700 group-hover:scale-[1.03] sm:p-4 md:p-5"
+                      className="mallorca-image h-full w-full object-contain object-center p-3 transition-transform duration-700 group-hover:scale-[1.03] sm:p-4 md:p-5"
                       fallback={
                         <img
                           src={storeSeasonalFallback}
                           alt={seasonalHero.name}
-                          className="mallorca-image max-h-full max-w-full object-contain p-3 transition-transform duration-700 group-hover:scale-[1.03] sm:p-4 md:p-5"
+                          className="mallorca-image h-full w-full object-contain object-center p-3 transition-transform duration-700 group-hover:scale-[1.03] sm:p-4 md:p-5"
                         />
                       }
                     />
@@ -920,7 +920,7 @@ export default function Home() {
                     alt={image.alt}
                     loading="lazy"
                     decoding="async"
-                    className="mallorca-image aspect-[3/4] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] sm:aspect-[4/5]"
+                    className="mallorca-image aspect-[4/5] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                   />
                 </figure>
               </CarouselItem>

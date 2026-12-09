@@ -329,6 +329,14 @@
   transform-origin: center;
 }
 
+/* Shared product media frame: equal footprint across cards / PDP / recommendations */
+.mallorca-product-frame {
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  overflow: hidden;
+  background: var(--mallorca-sand);
+}
+
 .mallorca-kicker {
   font-family: var(--app-font-sans);
   font-size: 0.66rem;

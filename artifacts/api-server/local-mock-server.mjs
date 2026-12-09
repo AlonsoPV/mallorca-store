@@ -1429,12 +1429,32 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && path.startsWith("/api/products/")) {
-    const slug = path.slice("/api/products/".length);
+    const slug = decodeURIComponent(path.slice("/api/products/".length).split("?")[0] || "");
     const found = products.find((p) => p.slug === slug);
     if (!found || (found.status ?? "active") !== "active") {
       send(res, 404, { error: "Product not found" });
       return;
     }
+    const branchIdParam = url.searchParams.get("branchId");
+    const branchId = branchIdParam ? Number(branchIdParam) : undefined;
+    const crossSellProductIds = found.crossSellProductIds ?? [];
+    const crossSellProducts = crossSellProductIds
+      .map((id) => products.find((item) => item.id === id))
+      .filter((item) => {
+        if (!item || (item.status ?? "active") !== "active") return false;
+        if (branchId == null || !Number.isFinite(branchId)) return true;
+        return (item.availability || []).some(
+          (row) => row.branchId === branchId && row.available && Number(row.inventory || 0) > 0,
+        );
+      })
+      .slice(0, 6)
+      .map((item) => ({
+        ...item,
+        availability:
+          branchId != null && Number.isFinite(branchId)
+            ? (item.availability || []).filter((row) => row.branchId === branchId)
+            : item.availability || [],
+      }));
     send(res, 200, {
       ...found,
       description: found.description ?? found.shortDescription,
@@ -1446,7 +1466,8 @@ const server = http.createServer(async (req, res) => {
       portions: null,
       variants: [],
       tags: found.tags ?? [],
-      crossSellProductIds: found.crossSellProductIds ?? [],
+      crossSellProductIds,
+      crossSellProducts,
       status: found.status ?? "active",
     });
     return;
@@ -2748,7 +2769,7 @@ const server = http.createServer(async (req, res) => {
               ? (() => {
                   const next = String(parsed.data.recipientAddress || "").trim();
                   if (next.includes("@")) return next;
-                  return role === "branch"
+                  return role === "branch" || role === "stock"
                     ? existing.recipientAddress ?? null
                     : parsed.data.recipientAddress;
                 })()
@@ -3017,7 +3038,49 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (action === "audit" && req.method === "GET") {
-      send(res, 200, []);
+      send(res, 200, [
+        {
+          id: 1,
+          branchId,
+          action: "branch_updated",
+          actionLabel: "Sucursal actualizada",
+          actorUserId: "user_local_dev_admin",
+          actorName: "Admin Local",
+          actorEmail: "admin@local.dev",
+          createdAt: new Date(Date.now() - 3600_000).toISOString(),
+          before: { phone: "5550000000", status: "active" },
+          after: { phone: source.phone || "5511111111", status: source.status || "active" },
+          changes: [
+            `Teléfono: 5550000000 → ${source.phone || "5511111111"}`,
+          ],
+        },
+        {
+          id: 2,
+          branchId,
+          action: "user_assigned",
+          actionLabel: "Usuario asignado",
+          actorUserId: "user_local_dev_admin",
+          actorName: "Admin Local",
+          actorEmail: "admin@local.dev",
+          createdAt: new Date(Date.now() - 86400_000).toISOString(),
+          before: null,
+          after: { role: "manager", isPrimary: true },
+          changes: ["Rol: manager", "Responsable principal: sí"],
+        },
+        {
+          id: 3,
+          branchId,
+          action: "branch_created",
+          actionLabel: "Sucursal creada",
+          actorUserId: "user_local_dev_admin",
+          actorName: "Admin Local",
+          actorEmail: "admin@local.dev",
+          createdAt: new Date(Date.now() - 7 * 86400_000).toISOString(),
+          before: null,
+          after: { name: source.name, code: source.branchCode },
+          changes: [`Nombre: ${source.name}`, `Código: ${source.branchCode || "—"}`],
+        },
+      ]);
       return;
     }
     if (action === "deactivate" && req.method === "POST") {

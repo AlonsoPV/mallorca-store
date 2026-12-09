@@ -1,11 +1,16 @@
 import { extractEmailAddress } from "./order-email-transport.mjs";
 
-export const MAILBOX_ROLES = ["system", "customer", "branch", "contact", "careers"];
+export const MAILBOX_ROLES = ["system", "customer", "branch", "stock", "contact", "careers"];
 export const DEFAULT_SMTP_HOST = "smtp.hostinger.com";
 export const DEFAULT_SMTP_PORT = 465;
 /** Correo de desarrollo / sistema de la tienda (Hostinger). */
 export const DEV_SYSTEM_EMAIL = "mallorcasistema@emotionsites.com";
 export const DEV_SYSTEM_DISPLAY_NAME = "Mallorca Sistema";
+
+/** Roles with responsible + general recipient routing (branch notices / stock alerts). */
+export function isBranchStyleRoutingRole(role) {
+  return role === "branch" || role === "stock";
+}
 
 export function isMailboxRole(value) {
   return MAILBOX_ROLES.includes(String(value || ""));
@@ -14,6 +19,7 @@ export function isMailboxRole(value) {
 export function recipientModeForRole(role) {
   if (role === "customer") return "customer_order";
   if (role === "branch") return "branch_notice";
+  if (role === "stock") return "stock_alert";
   if (role === "careers") return "manual";
   if (role === "contact") return "reply_to";
   return "sender_only";
@@ -101,12 +107,28 @@ export function customerReceiptReady(mailboxes = []) {
 }
 
 export function branchNoticeReady(mailboxes = []) {
+  return routingNoticeReady(mailboxes, "branch");
+}
+
+export function stockAlertReady(mailboxes = []) {
   const byRole = Object.fromEntries(mailboxes.map((row) => [row.role, row]));
-  const branch = byRole.branch;
-  if (!branch?.configured) return false;
+  const stock = byRole.stock;
+  if (!stock) return false;
   const hasGeneral =
-    branch.notifyGeneralEmail !== false && Boolean(extractEmailAddress(branch.recipientAddress));
-  const hasResponsible = branch.includeBranchResponsible !== false;
+    stock.notifyGeneralEmail !== false && Boolean(extractEmailAddress(stock.recipientAddress));
+  const hasResponsible = stock.includeBranchResponsible !== false;
+  if (!hasGeneral && !hasResponsible) return false;
+  // Own SMTP, or reuse branch / system remitente.
+  return Boolean(stock.configured || byRole.branch?.configured || byRole.system?.configured);
+}
+
+function routingNoticeReady(mailboxes = [], role = "branch") {
+  const byRole = Object.fromEntries(mailboxes.map((row) => [row.role, row]));
+  const box = byRole[role];
+  if (!box?.configured) return false;
+  const hasGeneral =
+    box.notifyGeneralEmail !== false && Boolean(extractEmailAddress(box.recipientAddress));
+  const hasResponsible = box.includeBranchResponsible !== false;
   return hasGeneral || hasResponsible;
 }
 
@@ -144,6 +166,7 @@ export function catalogMailboxes(storedRows = [], envSeeds = []) {
     ready,
     customerReady,
     branchReady: branchNoticeReady(mailboxes),
+    stockReady: stockAlertReady(mailboxes),
     source: appReady ? "app" : ready ? "env" : customerReady ? "partial" : "none",
     mailboxes,
   };

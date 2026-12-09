@@ -33,7 +33,7 @@ import { sanitizeErrorCopy } from "@/lib/cart-recovery";
 
 const MAILBOXES_KEY = ["admin", "mailboxes"] as const;
 
-type MailboxRole = "system" | "customer" | "branch" | "contact" | "careers";
+type MailboxRole = "system" | "customer" | "branch" | "stock" | "contact" | "careers";
 
 type PublicMailbox = {
   role: MailboxRole;
@@ -45,7 +45,7 @@ type PublicMailbox = {
   smtpSecure: boolean;
   passwordConfigured: boolean;
   configured: boolean;
-  recipientMode?: "customer_order" | "branch_notice" | "manual" | "reply_to" | "sender_only";
+  recipientMode?: "customer_order" | "branch_notice" | "stock_alert" | "manual" | "reply_to" | "sender_only";
   recipientAddress?: string;
   includeBranchResponsible?: boolean;
   notifyGeneralEmail?: boolean;
@@ -55,9 +55,14 @@ type MailboxCatalog = {
   ready: boolean;
   customerReady?: boolean;
   branchReady?: boolean;
+  stockReady?: boolean;
   source: "app" | "env" | "partial" | "none";
   mailboxes: PublicMailbox[];
 };
+
+function isRoutingMailbox(role: MailboxRole) {
+  return role === "branch" || role === "stock";
+}
 
 const FLOW_CARDS: {
   role: MailboxRole;
@@ -89,6 +94,16 @@ const FLOW_CARDS: {
     senderHint: "Remitente del aviso interno de pedido nuevo.",
     recipientHint: "Puedes combinar el responsable de sucursal (definido en Sucursales) y un correo general.",
     example: "sucursal@tu-dominio",
+    needsPassword: true,
+  },
+  {
+    role: "stock",
+    title: "Alertas de stock",
+    senderHint:
+      "Remitente de avisos de stock bajo, crítico o agotado. Puede reutilizar el SMTP de sucursal.",
+    recipientHint:
+      "Igual que avisos a sucursal: responsable de la sucursal y/o un correo general de inventario.",
+    example: "inventario@tu-dominio",
     needsPassword: true,
   },
   {
@@ -133,7 +148,7 @@ function recipientSummary(row: PublicMailbox | undefined, role: MailboxRole) {
   if (role === "customer") return "Cliente del pedido (automático)";
   if (role === "contact") return row?.address || "Sin configurar";
   if (role === "careers") return row?.recipientAddress || row?.address || "Por defecto / contacto";
-  if (role === "branch") {
+  if (isRoutingMailbox(role)) {
     const parts: string[] = [];
     if (row?.includeBranchResponsible !== false) parts.push("Responsable de sucursal");
     if (row?.notifyGeneralEmail !== false && row?.recipientAddress) {
@@ -164,20 +179,23 @@ export default function AdminMailboxes() {
   const current = byRole[form.role];
 
   const save = useMutation({
-    mutationFn: () =>
-      customFetch<MailboxCatalog>(`/api/admin/mailboxes/${form.role}`, {
+    mutationFn: () => {
+      const address =
+        form.address.trim() ||
+        (form.role === "stock" ? byRole.branch?.address?.trim() || "" : "");
+      return customFetch<MailboxCatalog>(`/api/admin/mailboxes/${form.role}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          address: form.address.trim(),
-          displayName: form.displayName.trim(),
-          smtpUser: form.address.trim(),
+          address,
+          displayName: form.displayName.trim() || (form.role === "stock" ? "Alertas de stock" : ""),
+          smtpUser: address,
           password: form.password.trim() || null,
           smtpHost: form.smtpHost.trim() || "smtp.hostinger.com",
           smtpPort: Number(form.smtpPort) || 465,
-          // Solo en avisos a sucursal: no mandar campos vacíos al guardar otro flujo
-          // o un SMTP, porque eso borraba el correo general ya guardado.
-          ...(form.role === "branch"
+          // Solo en avisos a sucursal / alertas de stock: no mandar campos vacíos al
+          // guardar otro flujo o un SMTP, porque eso borraba el correo general.
+          ...(isRoutingMailbox(form.role)
             ? {
                 ...(form.recipientAddress.trim()
                   ? { recipientAddress: form.recipientAddress.trim() }
@@ -187,7 +205,8 @@ export default function AdminMailboxes() {
               }
             : {}),
         }),
-      }),
+      });
+    },
     onSuccess: (result) => {
       queryClient.setQueryData(MAILBOXES_KEY, result);
       setOpen(false);
@@ -202,10 +221,15 @@ export default function AdminMailboxes() {
     const selected = role ?? FLOW_CARDS.find((item) => !byRole[item.role]?.configured)?.role ?? "system";
     const row = byRole[selected];
     const defaults = emptyForm(selected);
+    const branchFallback = selected === "stock" ? byRole.branch : undefined;
     setForm({
       role: selected,
-      address: row?.address || defaults.address,
-      displayName: row?.displayName || defaults.displayName,
+      address: row?.address || branchFallback?.address || defaults.address,
+      displayName:
+        row?.displayName ||
+        (selected === "stock" ? "Alertas de stock" : "") ||
+        branchFallback?.displayName ||
+        defaults.displayName,
       password: "",
       smtpHost: row?.smtpHost ?? defaults.smtpHost,
       smtpPort: String(row?.smtpPort ?? defaults.smtpPort),
@@ -262,16 +286,24 @@ export default function AdminMailboxes() {
   }
 
   function submit() {
-    if (!form.address.includes("@")) {
+    const stockCanReuseSmtp =
+      form.role === "stock" &&
+      Boolean(byRole.branch?.configured || byRole.system?.configured || current?.passwordConfigured);
+    if (!form.address.includes("@") && !stockCanReuseSmtp) {
       toast({ title: "Escribe el correo completo del remitente", variant: "destructive" });
       return;
     }
-    if (purpose.needsPassword && !form.password.trim() && !current?.passwordConfigured) {
+    if (
+      purpose.needsPassword &&
+      !form.password.trim() &&
+      !current?.passwordConfigured &&
+      !stockCanReuseSmtp
+    ) {
       toast({ title: "Pega la contraseña del buzón en Hostinger", variant: "destructive" });
       return;
     }
     if (
-      form.role === "branch" &&
+      isRoutingMailbox(form.role) &&
       form.notifyGeneralEmail &&
       form.recipientAddress.trim() &&
       !form.recipientAddress.includes("@")
@@ -279,7 +311,7 @@ export default function AdminMailboxes() {
       toast({ title: "El correo general no es válido", variant: "destructive" });
       return;
     }
-    if (form.role === "branch" && !form.includeBranchResponsible && !form.notifyGeneralEmail) {
+    if (isRoutingMailbox(form.role) && !form.includeBranchResponsible && !form.notifyGeneralEmail) {
       toast({
         title: "Activa al menos un destinatario",
         description: "Responsable de sucursal y/o correo general.",
@@ -288,7 +320,7 @@ export default function AdminMailboxes() {
       return;
     }
     if (
-      form.role === "branch" &&
+      isRoutingMailbox(form.role) &&
       form.notifyGeneralEmail &&
       !form.recipientAddress.trim() &&
       !form.includeBranchResponsible
@@ -334,7 +366,15 @@ export default function AdminMailboxes() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                        {row?.configured ? "Remitente listo" : "Falta remitente"}
+                        {item.role === "stock"
+                          ? catalog.data?.stockReady
+                            ? "Alertas listas"
+                            : row?.configured
+                              ? "Remitente listo"
+                              : "Falta configurar"
+                          : row?.configured
+                            ? "Remitente listo"
+                            : "Falta remitente"}
                       </span>
                       <Button
                         variant="outline"
@@ -425,11 +465,16 @@ export default function AdminMailboxes() {
           </section>
         ) : null}
 
-        {!catalog.isLoading && !catalog.isError && catalog.data?.ready ? (
+        {!catalog.isLoading && !catalog.isError && (catalog.data?.ready || catalog.data?.stockReady) ? (
           <p className="mt-4 text-sm text-muted-foreground">
-            {catalog.data.source === "app"
-              ? "Remitentes de pedidos, sucursal y contacto listos."
-              : "El envío usa las variables del servidor. Puedes sustituirlas configurando los remitentes aquí."}
+            {catalog.data.stockReady && !catalog.data.ready
+              ? "Alertas de stock listas para enviar (reutilizan SMTP de sucursal o sistema si aplica)."
+              : catalog.data.source === "app"
+                ? "Remitentes de pedidos, sucursal y contacto listos."
+                : "El envío usa las variables del servidor. Puedes sustituirlas configurando los remitentes aquí."}
+            {catalog.data.ready && catalog.data.stockReady
+              ? " Las alertas de stock también están listas."
+              : null}
           </p>
         ) : null}
 
@@ -577,7 +622,7 @@ export default function AdminMailboxes() {
                     Este correo es Reply-To: el cliente responde aquí. No es un destinatario de envío de pedidos.
                   </p>
                 ) : null}
-                {form.role === "branch" ? (
+                {isRoutingMailbox(form.role) ? (
                   <>
                     <label className="flex cursor-pointer items-start gap-2.5 text-sm">
                       <Checkbox
@@ -611,7 +656,9 @@ export default function AdminMailboxes() {
                       <span>
                         <span className="font-medium">Correo general</span>
                         <span className="mt-0.5 block text-xs text-muted-foreground">
-                          Destinatario manual adicional para avisos de pedidos.
+                          {form.role === "stock"
+                            ? "Destinatario manual adicional para alertas de inventario."
+                            : "Destinatario manual adicional para avisos de pedidos."}
                         </span>
                       </span>
                     </label>
@@ -628,9 +675,19 @@ export default function AdminMailboxes() {
                               recipientAddress: event.target.value,
                             }))
                           }
-                          placeholder="operaciones@pasteleria-mallorca.mx"
+                          placeholder={
+                            form.role === "stock"
+                              ? "inventario@pasteleria-mallorca.mx"
+                              : "operaciones@pasteleria-mallorca.mx"
+                          }
                         />
                       </div>
+                    ) : null}
+                    {form.role === "stock" ? (
+                      <p className="text-xs text-muted-foreground">
+                        Si no configuras contraseña SMTP aquí, se reutiliza el remitente de avisos a
+                        sucursal o sistema.
+                      </p>
                     ) : null}
                   </>
                 ) : null}

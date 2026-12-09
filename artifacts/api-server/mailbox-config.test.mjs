@@ -8,6 +8,8 @@ import {
   parseFromDisplayName,
   parseMailboxUpdate,
   publicMailbox,
+  recipientModeForRole,
+  stockAlertReady,
 } from "./mailbox-config.mjs";
 
 test("app mailboxes are ready only with distinct pedidos, sucursal and contacto", () => {
@@ -133,4 +135,30 @@ test("explicit empty recipientAddress is parsed as null without inventing defaul
     assert.equal(parsed.data.notifyGeneralEmail, true);
     assert.equal(parsed.data.includeBranchResponsible, true);
   }
+});
+
+test("stock alert mailbox mirrors branch routing and can reuse branch SMTP", () => {
+  assert.equal(recipientModeForRole("stock"), "stock_alert");
+  const catalog = catalogMailboxes([
+    {
+      role: "branch",
+      address: "sucursal@mallorca.mx",
+      passwordEncrypted: "v1:x",
+      recipientAddress: "ops@mallorca.mx",
+    },
+    {
+      role: "stock",
+      address: "",
+      recipientAddress: "inventario@mallorca.mx",
+      includeBranchResponsible: true,
+      notifyGeneralEmail: true,
+    },
+    { role: "customer", address: "pedidos@mallorca.mx", passwordEncrypted: "v1:y" },
+    { role: "contact", address: "contacto@mallorca.mx" },
+  ]);
+  assert.equal(catalog.stockReady, true);
+  assert.equal(stockAlertReady(catalog.mailboxes), true);
+  const stock = catalog.mailboxes.find((row) => row.role === "stock");
+  assert.equal(stock?.recipientAddress, "inventario@mallorca.mx");
+  assert.equal(stock?.recipientMode, "stock_alert");
 });

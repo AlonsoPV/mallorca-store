@@ -101,6 +101,18 @@ function envMailboxSeeds(env: NodeJS.ProcessEnv = process.env) {
       notifyGeneralEmail: true,
     },
     {
+      role: "stock" as const,
+      address: extractEmailAddress(branchFrom) || branchAuth.user,
+      displayName: parseFromDisplayName(branchFrom) || "Alertas de stock",
+      smtpUser: branchAuth.user,
+      passwordConfigured: Boolean(branchAuth.pass),
+      recipientAddress:
+        extractEmailAddress(env.STOCK_GENERAL_EMAIL) ||
+        extractEmailAddress(env.BRANCH_GENERAL_EMAIL),
+      includeBranchResponsible: true,
+      notifyGeneralEmail: true,
+    },
+    {
       role: "contact" as const,
       address: extractEmailAddress(contactFrom),
       displayName: parseFromDisplayName(contactFrom),
@@ -136,6 +148,7 @@ export async function getMailboxCatalog(
 
 function roleForAudience(audience: string): MailboxRole {
   if (audience === "branch") return "branch";
+  if (audience === "stock") return "stock";
   if (audience === "system") return "system";
   if (audience === "contact") return "contact";
   return "customer";
@@ -178,6 +191,19 @@ export function mailboxSendConfig(
     return sendConfigFromRow(
       rows.find((item) => item.role === "system"),
       contact,
+    );
+  }
+  // Alertas de stock: reutilizar SMTP de avisos a sucursal o sistema si el buzón stock no tiene clave.
+  if (role === "stock") {
+    return (
+      sendConfigFromRow(
+        rows.find((item) => item.role === "branch"),
+        contact,
+      ) ||
+      sendConfigFromRow(
+        rows.find((item) => item.role === "system"),
+        contact,
+      )
     );
   }
   return null;
@@ -224,7 +250,9 @@ async function writeMailbox(role: MailboxRole, input: MailboxUpdateInput) {
     nextRecipient === undefined
       ? existing?.recipientAddress ?? null
       : extractEmailAddress(nextRecipient) ||
-        (role === "branch" ? existing?.recipientAddress ?? null : nextRecipient);
+        (role === "branch" || role === "stock"
+          ? existing?.recipientAddress ?? null
+          : nextRecipient);
   const includeBranchResponsible =
     input.includeBranchResponsible !== undefined
       ? input.includeBranchResponsible
@@ -286,17 +314,20 @@ export function resolveCareersRecipient(
   return "atencionaclientes@pasteleria-mallorca.mx";
 }
 
-export function resolveBranchNoticeRecipients(
+function resolveRoutingNoticeRecipients(
   rows: StoredMailbox[],
+  role: "branch" | "stock",
   responsibleEmail: string | null | undefined,
+  envGeneralKey: "BRANCH_GENERAL_EMAIL" | "STOCK_GENERAL_EMAIL",
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
-  const branch = rows.find((item) => item.role === "branch" && item.enabled !== false);
-  const includeResponsible = branch?.includeBranchResponsible !== false;
-  const notifyGeneral = branch?.notifyGeneralEmail !== false;
+  const box = rows.find((item) => item.role === role && item.enabled !== false);
+  const includeResponsible = box?.includeBranchResponsible !== false;
+  const notifyGeneral = box?.notifyGeneralEmail !== false;
   const general =
-    extractEmailAddress(branch?.recipientAddress) ||
-    extractEmailAddress(env.BRANCH_GENERAL_EMAIL);
+    extractEmailAddress(box?.recipientAddress) ||
+    extractEmailAddress(env[envGeneralKey]) ||
+    (role === "stock" ? extractEmailAddress(env.BRANCH_GENERAL_EMAIL) : null);
   const recipients = new Set<string>();
   if (includeResponsible) {
     const responsible = extractEmailAddress(responsibleEmail);
@@ -306,6 +337,34 @@ export function resolveBranchNoticeRecipients(
     recipients.add(general.toLowerCase());
   }
   return [...recipients];
+}
+
+export function resolveBranchNoticeRecipients(
+  rows: StoredMailbox[],
+  responsibleEmail: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  return resolveRoutingNoticeRecipients(
+    rows,
+    "branch",
+    responsibleEmail,
+    "BRANCH_GENERAL_EMAIL",
+    env,
+  );
+}
+
+export function resolveStockAlertRecipients(
+  rows: StoredMailbox[],
+  responsibleEmail: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  return resolveRoutingNoticeRecipients(
+    rows,
+    "stock",
+    responsibleEmail,
+    "STOCK_GENERAL_EMAIL",
+    env,
+  );
 }
 
 export async function upsertMailbox(

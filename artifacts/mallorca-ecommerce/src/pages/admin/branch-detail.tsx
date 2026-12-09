@@ -463,15 +463,48 @@ export default function AdminBranchDetail() {
               </div>
               <div className="mt-8">
                   <section className="space-y-3">
-                    <h2 className="font-semibold">Auditoría reciente</h2>
-                    <DataTable
-                      columns={["Acción", "Fecha"]}
-                      empty="Sin eventos de auditoría."
-                      rows={(audit.data || []).slice(0, 15).map((row: any) => [
-                        row.action,
-                        row.createdAt ? new Date(row.createdAt).toLocaleString("es-MX") : "—",
-                      ])}
-                    />
+                    <h2 className="font-semibold">Historial</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Cambios recientes en esta sucursal: qué se modificó, cuándo y quién.
+                    </p>
+                    {(audit.data || []).length === 0 ? (
+                      <div className="rounded-lg border border-dashed p-8 text-center">
+                        <p className="text-sm text-muted-foreground">Sin movimientos registrados.</p>
+                      </div>
+                    ) : (
+                      <ul className="space-y-3 border-l border-border pl-4">
+                        {(audit.data || []).slice(0, 25).map((row) => {
+                          const changes = Array.isArray(row.changes) ? row.changes : [];
+                          const when = row.createdAt
+                            ? new Date(row.createdAt).toLocaleString("es-MX", {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              })
+                            : "—";
+                          const who = row.actorName || row.actorEmail || "Sistema";
+                          return (
+                            <li key={row.id} className="relative text-sm">
+                              <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-foreground" />
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                <p className="font-medium">{row.actionLabel || row.action}</p>
+                                <p className="text-xs tabular-nums text-muted-foreground">{when}</p>
+                              </div>
+                              <p className="mt-0.5 text-xs text-muted-foreground">Por {who}</p>
+                              {changes.length > 0 ? (
+                                <ul className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+                                  {changes.slice(0, 8).map((change) => (
+                                    <li key={change}>· {change}</li>
+                                  ))}
+                                  {changes.length > 8 ? (
+                                    <li>· +{changes.length - 8} cambios más</li>
+                                  ) : null}
+                                </ul>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </section>
               </div>
               </>

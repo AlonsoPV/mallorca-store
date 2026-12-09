@@ -164,18 +164,34 @@ function Section({
   title,
   children,
   className,
+  action,
 }: {
   title: string;
   children: ReactNode;
   className?: string;
+  action?: ReactNode;
 }) {
   return (
-    <section className={cn("border-b border-border py-4", className)}>
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        {title}
-      </h2>
+    <section className={cn("border-b border-border py-5", className)}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
+  );
+}
+
+function MetaItem({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="mt-0.5 truncate text-sm text-foreground">{children}</dd>
+    </div>
   );
 }
 
@@ -371,9 +387,69 @@ export default function AdminOrderDetail() {
     document.title = pageTitle(`Pedido ${order.orderNumber}`);
   }, [order?.orderNumber]);
 
+  const moreMenu = order ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" className="rounded-none shrink-0">
+          <MoreHorizontal className="h-4 w-4" />
+          <span className="sr-only">Más acciones</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52 rounded-none">
+        <DropdownMenuItem onClick={() => window.print()}>
+          <Printer className="mr-2 h-4 w-4" /> Imprimir
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={`/admin/pedidos/nuevo?duplicateFrom=${order.id}`}>Duplicar pedido</Link>
+        </DropdownMenuItem>
+        {order.customerPhone ? (
+          <DropdownMenuItem asChild>
+            <a
+              href={whatsappComposeUrl(
+                order.customerPhone,
+                buildWhatsAppOrderMessage({
+                  customerName: order.customerName,
+                  orderNumber: order.orderNumber,
+                  branchName: order.branchName,
+                  scheduledStart: order.scheduledStart,
+                  total: order.total,
+                  paymentStatus: order.paymentStatus,
+                  link: sanitizeCustomerPaymentLink(order),
+                }),
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Contactar cliente
+            </a>
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          onClick={() => {
+            setSendLinkRecipient(paymentLinkPreview.data?.customerEmail || order.customerEmail || "");
+            setSendLinkConfirm(false);
+            setSendLinkOpen(true);
+            void paymentLinkPreview.refetch();
+          }}
+        >
+          Enviar enlace de pago
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {order.status !== "cancelled" ? (
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive"
+            onClick={() => setCancelOpen(true)}
+          >
+            Cancelar pedido
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
+
   return (
     <AdminLayout>
-      <AdminPageShell className="mx-auto w-full max-w-[1280px] space-y-4 p-4 sm:space-y-5 sm:p-5 md:p-6">
+      <AdminPageShell className="mx-auto w-full max-w-6xl space-y-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
         {isLoading ? <AdminLoading label="Cargando pedido…" /> : null}
         {isError || (!isLoading && !order) ? (
           <AdminError title="No se pudo cargar el pedido" onRetry={() => refetch()} />
@@ -381,19 +457,20 @@ export default function AdminOrderDetail() {
 
         {order ? (
           <>
-            <div className="flex flex-col gap-3 border-b border-border pb-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <Link
-                    href={backHref}
-                    className="mb-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    Pedidos
-                  </Link>
+            <header className="border-b border-border pb-4">
+              <Link
+                href={backHref}
+                className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Pedidos
+              </Link>
+
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-serif text-2xl leading-tight text-foreground">
-                      Pedido #{order.orderNumber}
+                    <h1 className="font-serif text-[1.65rem] leading-none tracking-tight text-foreground sm:text-3xl">
+                      #{order.orderNumber}
                     </h1>
                     <span className="border border-border px-2 py-0.5 text-xs font-medium">
                       {ORDER_STATUS_LABELS[order.status as keyof typeof ORDER_STATUS_LABELS] ??
@@ -401,7 +478,7 @@ export default function AdminOrderDetail() {
                     </span>
                     {highlightCollect ? (
                       <span className="border border-amber-600/40 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                        POR COBRAR {formatPriceMx(pendingAmount)}
+                        Por cobrar {formatPriceMx(pendingAmount)}
                       </span>
                     ) : null}
                     {inventoryReconciliationRequired ? (
@@ -411,27 +488,36 @@ export default function AdminOrderDetail() {
                     ) : null}
                     {isOnlineGateway && unpaid ? (
                       <span className="border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        Pasarela · saldo {formatPriceMx(pendingAmount)}
+                        Pasarela · {formatPriceMx(pendingAmount)}
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {formatOrderDate(order.scheduledStart)} · {formatOrderTime(order.scheduledStart)}
-                    {order.scheduledEnd && order.fulfillmentMethod === "delivery"
-                      ? ` – ${formatOrderTime(order.scheduledEnd)}`
-                      : ""}
-                    {" · "}
-                    {fulfillmentLabel(order.fulfillmentMethod)}
-                    {" · "}
-                    {order.branchName
-                      ? `Mallorca ${order.branchName.replace(/^Mallorca\s+/i, "")}`
-                      : `Sucursal ${order.branchId}`}
-                    {" · "}
-                    {order.customerName}
-                  </p>
+
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
+                    <MetaItem label="Fecha">
+                      {formatOrderDate(order.scheduledStart)}
+                    </MetaItem>
+                    <MetaItem label="Hora">
+                      {formatOrderTime(order.scheduledStart)}
+                      {order.scheduledEnd && order.fulfillmentMethod === "delivery"
+                        ? ` – ${formatOrderTime(order.scheduledEnd)}`
+                        : ""}
+                    </MetaItem>
+                    <MetaItem label="Tipo">{fulfillmentLabel(order.fulfillmentMethod)}</MetaItem>
+                    <MetaItem label="Sucursal">
+                      {order.branchName
+                        ? order.branchName.replace(/^Mallorca\s+/i, "")
+                        : `Sucursal ${order.branchId}`}
+                    </MetaItem>
+                  </dl>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                <div className="hidden shrink-0 items-center gap-2 md:flex">
+                  {showRegisterPayment ? (
+                    <Button variant="outline" className="rounded-none" onClick={openPayDialog}>
+                      Registrar pago
+                    </Button>
+                  ) : null}
                   {primary && primaryCtaLabel ? (
                     <Button
                       className="rounded-none"
@@ -446,98 +532,39 @@ export default function AdminOrderDetail() {
                       {primaryCtaLabel}
                     </Button>
                   ) : null}
-                  {showRegisterPayment ? (
-                    <Button variant="outline" className="rounded-none" onClick={openPayDialog}>
-                      Registrar pago
-                    </Button>
-                  ) : null}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="icon" className="rounded-none">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52 rounded-none">
-                      <DropdownMenuItem onClick={() => window.print()}>
-                        <Printer className="mr-2 h-4 w-4" /> Imprimir
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link href={`/admin/pedidos/nuevo?duplicateFrom=${order.id}`}>
-                          Duplicar pedido
-                        </Link>
-                      </DropdownMenuItem>
-                      {order.customerPhone ? (
-                        <DropdownMenuItem asChild>
-                          <a
-                            href={whatsappComposeUrl(
-                              order.customerPhone,
-                              buildWhatsAppOrderMessage({
-                                customerName: order.customerName,
-                                orderNumber: order.orderNumber,
-                                branchName: order.branchName,
-                                scheduledStart: order.scheduledStart,
-                                total: order.total,
-                                paymentStatus: order.paymentStatus,
-                                link: sanitizeCustomerPaymentLink(order),
-                              }),
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Contactar cliente
-                          </a>
-                        </DropdownMenuItem>
-                      ) : null}
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setSendLinkRecipient(paymentLinkPreview.data?.customerEmail || order.customerEmail || "");
-                          setSendLinkConfirm(false);
-                          setSendLinkOpen(true);
-                          void paymentLinkPreview.refetch();
-                        }}
-                      >
-                        Enviar enlace de pago
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      {order.status !== "cancelled" ? (
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => setCancelOpen(true)}
-                        >
-                          Cancelar pedido
-                        </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {moreMenu}
                 </div>
+                <div className="md:hidden">{moreMenu}</div>
               </div>
 
-              <StatusPipeline
-                compact
-                current={pipelineCurrent}
-                status={order.status}
-                paymentStatus={order.paymentStatus}
-                pending={updateOrder.isPending}
-                onSelect={(next) => advance(next)}
-              />
-            </div>
+              <div className="mt-4">
+                <StatusPipeline
+                  compact
+                  current={pipelineCurrent}
+                  status={order.status}
+                  paymentStatus={order.paymentStatus}
+                  pending={updateOrder.isPending}
+                  onSelect={(next) => advance(next)}
+                />
+              </div>
+            </header>
 
-            <div className="grid gap-6 pt-1 md:grid-cols-[minmax(0,1fr)_minmax(250px,300px)] xl:grid-cols-[minmax(0,1fr)_320px]">
-              <div>
-                <section className="grid gap-3 py-4 sm:grid-cols-2 sm:gap-4">
-                  <div className="border border-border bg-background p-4">
+            <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(280px,22rem)] lg:gap-10 lg:items-start">
+              <div className="min-w-0">
+                <section className="grid gap-6 border-b border-border py-5 sm:grid-cols-2 sm:gap-8">
+                  <div className="min-w-0">
                     <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                       Entrega
                     </h2>
-                    <p className="font-medium">
+                    <p className="text-base font-medium leading-snug">
                       {order.fulfillmentMethod === "pickup"
                         ? "Recoge en sucursal"
                         : "Entrega a domicilio"}
                     </p>
                     {order.branchName ? (
-                      <p className="mt-1 text-sm">{order.branchName}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{order.branchName}</p>
                     ) : null}
-                    <p className="mt-2 text-sm">
+                    <p className="mt-2 text-sm tabular-nums">
                       {formatOrderDate(order.scheduledStart)}
                       {" · "}
                       {formatOrderTime(order.scheduledStart)}
@@ -580,16 +607,17 @@ export default function AdminOrderDetail() {
                       </div>
                     ) : null}
                   </div>
-                  <div className="border border-border bg-background p-4">
+
+                  <div className="min-w-0">
                     <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                       Cliente
                     </h2>
-                    <p className="text-lg font-medium leading-tight">{order.customerName}</p>
+                    <p className="text-base font-medium leading-snug">{order.customerName}</p>
                     {order.customerPhone ? (
                       <p className="mt-1 text-sm text-muted-foreground">{order.customerPhone}</p>
                     ) : null}
                     {order.customerEmail ? (
-                      <p className="text-sm text-muted-foreground">{order.customerEmail}</p>
+                      <p className="truncate text-sm text-muted-foreground">{order.customerEmail}</p>
                     ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {order.customerPhone ? (
@@ -633,13 +661,13 @@ export default function AdminOrderDetail() {
                 </section>
 
                 <Section title="Productos">
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-border">
                     {order.items.map((item) => {
                       const hasPromo =
                         item.listUnitPrice != null && item.listUnitPrice > item.unitPrice;
                       return (
-                        <li key={item.id} className="flex gap-3 text-sm">
-                          <div className="h-14 w-14 shrink-0 overflow-hidden border border-border bg-muted">
+                        <li key={item.id} className="flex gap-3 py-3 text-sm first:pt-0 last:pb-0">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden border border-border bg-muted sm:h-14 sm:w-14">
                             {item.imageUrl ? (
                               <img
                                 src={item.imageUrl}
@@ -662,7 +690,8 @@ export default function AdminOrderDetail() {
                               {item.quantity} × {formatPriceMx(item.unitPrice)}
                               {hasPromo ? (
                                 <span className="ml-2 text-amber-700">
-                                  Promo {formatPriceMx(item.listUnitPrice!)} → {formatPriceMx(item.unitPrice)}
+                                  Promo {formatPriceMx(item.listUnitPrice!)} →{" "}
+                                  {formatPriceMx(item.unitPrice)}
                                 </span>
                               ) : null}
                             </div>
@@ -681,7 +710,22 @@ export default function AdminOrderDetail() {
                   </ul>
                 </Section>
 
-                <Section title="Notas">
+                <Section
+                  title="Notas"
+                  action={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 rounded-none px-2 text-xs"
+                      onClick={openNotes}
+                    >
+                      {order.customerNotes || order.productionNotes || order.internalNotes
+                        ? "Editar"
+                        : "Añadir"}
+                    </Button>
+                  }
+                >
                   {order.customerNotes || order.productionNotes || order.internalNotes ? (
                     <div className="space-y-3 text-sm">
                       {order.customerNotes ? (
@@ -710,21 +754,8 @@ export default function AdminOrderDetail() {
                       ) : null}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Sin notas. Agrégalas para producción, el equipo o el cliente.
-                    </p>
+                    <p className="text-sm text-muted-foreground">Sin notas en este pedido.</p>
                   )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-3 h-8 rounded-none"
-                    onClick={openNotes}
-                  >
-                    {order.customerNotes || order.productionNotes || order.internalNotes
-                      ? "Editar notas"
-                      : "Añadir nota"}
-                  </Button>
                 </Section>
 
                 <Collapsible open={historyOpen} onOpenChange={setHistoryOpen} className="py-5">
@@ -767,8 +798,47 @@ export default function AdminOrderDetail() {
                 </Collapsible>
               </div>
 
-              {/* Sticky ops summary */}
-              <aside className="space-y-4 md:sticky md:top-4 md:self-start">
+              <aside className="min-w-0 space-y-4 border-t border-border pt-5 lg:sticky lg:top-4 lg:self-start lg:border-t-0 lg:pt-5">
+                <Section title="Resumen" className="border border-border bg-background px-4 py-4">
+                  <dl className="space-y-1.5 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Subtotal</dt>
+                      <dd className="tabular-nums">{formatPriceMx(order.subtotal)}</dd>
+                    </div>
+                    {(order.promotionDiscountTotal ?? 0) > 0 ? (
+                      <div className="flex justify-between gap-3 text-muted-foreground">
+                        <dt>Promoción</dt>
+                        <dd className="tabular-nums">−{formatPriceMx(order.promotionDiscountTotal!)}</dd>
+                      </div>
+                    ) : null}
+                    {(order.discountAmount ?? 0) > 0 ? (
+                      <div className="space-y-0.5">
+                        <div className="flex justify-between gap-3 text-muted-foreground">
+                          <dt>Descuento manual</dt>
+                          <dd className="tabular-nums">−{formatPriceMx(order.discountAmount!)}</dd>
+                        </div>
+                        {order.discountReason ? (
+                          <p className="text-xs text-muted-foreground">Motivo: {order.discountReason}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {(order.couponDiscount ?? 0) > 0 ? (
+                      <div className="flex justify-between gap-3 text-muted-foreground">
+                        <dt>Cupón{order.couponCode ? ` (${order.couponCode})` : ""}</dt>
+                        <dd className="tabular-nums">−{formatPriceMx(order.couponDiscount!)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="flex justify-between gap-3 text-muted-foreground">
+                      <dt>Delivery</dt>
+                      <dd className="tabular-nums">{formatPriceMx(order.deliveryFee)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3 border-t border-border pt-2 text-base font-semibold">
+                      <dt>Total</dt>
+                      <dd className="tabular-nums">{formatPriceMx(order.total)}</dd>
+                    </div>
+                  </dl>
+                </Section>
+
                 <Section
                   title={paymentSectionTitle(order, paymentLinkPreview.data)}
                   className={cn(
@@ -958,7 +1028,7 @@ export default function AdminOrderDetail() {
                       Enviar por correo
                     </Button>
                     {showRegisterPayment ? (
-                      <Button className="w-full rounded-none" onClick={openPayDialog}>
+                      <Button className="hidden w-full rounded-none md:inline-flex" onClick={openPayDialog}>
                         Registrar pago
                       </Button>
                     ) : null}
@@ -1255,65 +1325,27 @@ export default function AdminOrderDetail() {
                   )}
                 </Section>
 
-                <Section title="Resumen" className="border border-border bg-background px-4 py-4">
-                  <dl className="space-y-1.5 text-sm">
-                    <div className="flex justify-between">
-                      <dt>Subtotal</dt>
-                      <dd className="tabular-nums">{formatPriceMx(order.subtotal)}</dd>
-                    </div>
-                    {(order.promotionDiscountTotal ?? 0) > 0 ? (
-                      <div className="flex justify-between text-muted-foreground">
-                        <dt>Promoción</dt>
-                        <dd className="tabular-nums">−{formatPriceMx(order.promotionDiscountTotal!)}</dd>
-                      </div>
-                    ) : null}
-                    {(order.discountAmount ?? 0) > 0 ? (
-                      <div className="space-y-0.5">
-                        <div className="flex justify-between text-muted-foreground">
-                          <dt>Descuento manual</dt>
-                          <dd className="tabular-nums">−{formatPriceMx(order.discountAmount!)}</dd>
-                        </div>
-                        {order.discountReason ? (
-                          <p className="text-xs text-muted-foreground">Motivo: {order.discountReason}</p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {(order.couponDiscount ?? 0) > 0 ? (
-                      <div className="flex justify-between text-muted-foreground">
-                        <dt>Cupón{order.couponCode ? ` (${order.couponCode})` : ""}</dt>
-                        <dd className="tabular-nums">−{formatPriceMx(order.couponDiscount!)}</dd>
-                      </div>
-                    ) : null}
-                    <div className="flex justify-between text-muted-foreground">
-                      <dt>Delivery</dt>
-                      <dd className="tabular-nums">{formatPriceMx(order.deliveryFee)}</dd>
-                    </div>
-                    <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
-                      <dt>Total</dt>
-                      <dd className="tabular-nums">{formatPriceMx(order.total)}</dd>
-                    </div>
-                  </dl>
-                </Section>
               </aside>
             </div>
 
-            {/* Sticky mobile CTA */}
             {(primary || showRegisterPayment) && editable ? (
-              <div className="sticky bottom-0 z-20 flex gap-2 border-t border-border bg-background/95 p-3 backdrop-blur md:hidden">
-                {showRegisterPayment ? (
-                  <Button variant="outline" className="flex-1 rounded-none" onClick={openPayDialog}>
-                    Registrar pago
-                  </Button>
-                ) : null}
-                {primary && primaryCtaLabel ? (
-                  <Button
-                    className="flex-1 rounded-none"
-                    disabled={updateOrder.isPending}
-                    onClick={() => advance(primary)}
-                  >
-                    {primaryCtaLabel}
-                  </Button>
-                ) : null}
+              <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+                <div className="mx-auto flex w-full max-w-6xl gap-2">
+                  {showRegisterPayment ? (
+                    <Button variant="outline" className="min-w-0 flex-1 rounded-none" onClick={openPayDialog}>
+                      Registrar pago
+                    </Button>
+                  ) : null}
+                  {primary && primaryCtaLabel ? (
+                    <Button
+                      className="min-w-0 flex-1 rounded-none"
+                      disabled={updateOrder.isPending || inventoryReconciliationRequired}
+                      onClick={() => advance(primary)}
+                    >
+                      {primaryCtaLabel}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
@@ -1782,7 +1814,13 @@ function StatusPipeline({
       ) : compact ? null : (
         <p className="text-xs text-muted-foreground">Selecciona un estado para cambiarlo.</p>
       )}
-      <ol className={compact ? "flex gap-1 overflow-x-auto pb-1" : "flex flex-col gap-1"}>
+      <ol
+        className={
+          compact
+            ? "-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "flex flex-col gap-1"
+        }
+      >
         {ORDER_STATUS_PIPELINE.map((step, idx) => {
           const active = status !== "cancelled" && step === current;
           const past =
@@ -1791,14 +1829,14 @@ function StatusPipeline({
               (status === "completed" && step !== "completed"));
           const target = statusForPipelineStep(step, paymentStatus);
           return (
-            <li key={step} className={compact ? "shrink-0" : undefined}>
+            <li key={step} className={compact ? "shrink-0 snap-start" : undefined}>
               <button
                 type="button"
                 disabled={active || pending}
                 onClick={() => onSelect(target)}
                 className={cn(
                   compact
-                    ? "h-8 border px-3 text-xs"
+                    ? "h-8 whitespace-nowrap border px-2.5 text-xs sm:px-3"
                     : "flex w-full items-center gap-2 px-1 py-1 text-left text-sm",
                   compact && active && "border-primary bg-primary text-primary-foreground",
                   compact && past && !active && "border-border bg-muted text-muted-foreground",
