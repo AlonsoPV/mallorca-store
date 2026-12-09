@@ -643,6 +643,7 @@ export async function upsertProductAggregate(
 
     const fieldPatch: Record<string, unknown> = { updatedAt: new Date() };
     for (const key of [
+      "sku",
       "name",
       "slug",
       "shortDescription",

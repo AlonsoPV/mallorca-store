@@ -11,7 +11,11 @@ import type { PromotionInput } from './promotionInput';
 
 export interface ProductUpdate {
   /** @minLength 1 */
+  sku?: string;
+  /** @minLength 1 */
   name?: string;
+  /** @minLength 1 */
+  slug?: string;
   shortDescription?: string;
   description?: string;
   /** @minimum 0 */

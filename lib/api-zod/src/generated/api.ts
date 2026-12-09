@@ -1054,7 +1054,9 @@ export const updateProductBodyPromotionsItemValueMin = 0;
 
 
 export const UpdateProductBody = zod.object({
+  "sku": zod.string().min(1).optional(),
   "name": zod.string().min(1).optional(),
+  "slug": zod.string().min(1).optional(),
   "shortDescription": zod.string().optional(),
   "description": zod.string().optional(),
   "price": zod.number().min(updateProductBodyPriceMin).optional(),

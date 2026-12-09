@@ -625,9 +625,19 @@ export default function AdminProductForm() {
         endsAt: new Date(promotionDraft.endsAt).toISOString(),
          branchIds: promotionBranchIds,
       }] : undefined,
-      branchConfigurations: Object.entries(branchConfigurations).map(([branchId, config]) => ({
-        branchId: Number(branchId), ...config,
-      })),
+      branchConfigurations: Object.entries(branchConfigurations).map(([branchId, config]) => {
+        const branch = branches?.find((item) => item.id === Number(branchId));
+        return {
+          branchId: Number(branchId),
+          ...config,
+          // Match what the checkboxes display when the row was never toggled.
+          pickupAvailable: config.pickupAvailable ?? branch?.pickupAvailable ?? true,
+          deliveryAvailable: config.deliveryAvailable ?? branch?.deliveryAvailable ?? true,
+          preparationTimeMinutes:
+            config.preparationTimeMinutes ?? branch?.preparationTimeMinutes ?? null,
+          autoAlertEnabled: config.autoAlertEnabled !== false,
+        };
+      }),
     };
 
     const handleSuccess = (msg: string) => {
@@ -1151,6 +1161,11 @@ export default function AdminProductForm() {
                               <label className={`text-sm font-medium text-muted-foreground relative ${showExtra ? "" : "hidden"}`}>
                                 Precio local
                                 <Input type="number" min="0" step="0.01" placeholder="Usar base" value={config.priceOverride ?? ""} onChange={e => setConfig("priceOverride", e.target.value ? Number(e.target.value) : null)} className="mt-1 rounded-none border-border dark:border-border pl-6 bg-white" disabled={!config.available}/>
+                                <span className="absolute left-2.5 top-[34px] text-muted-foreground text-xs">$</span>
+                              </label>
+                              <label className={`text-sm font-medium text-muted-foreground relative ${showExtra ? "" : "hidden"}`}>
+                                Precio especial local
+                                <Input type="number" min="0" step="0.01" placeholder="Usar base" value={config.salePriceOverride ?? ""} onChange={e => setConfig("salePriceOverride", e.target.value ? Number(e.target.value) : null)} className="mt-1 rounded-none border-border dark:border-border pl-6 bg-white" disabled={!config.available}/>
                                 <span className="absolute left-2.5 top-[34px] text-muted-foreground text-xs">$</span>
                               </label>
                               <label className={`text-sm font-medium text-muted-foreground ${showExtra ? "" : "hidden"}`}>Prep. (min)<Input type="number" min="0" value={config.preparationTimeMinutes ?? branch.preparationTimeMinutes} onChange={e => setConfig("preparationTimeMinutes", Number(e.target.value))} className="mt-1 rounded-none border-border dark:border-border bg-white" disabled={!config.available}/></label>

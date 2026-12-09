@@ -2040,9 +2040,16 @@ components:
     ProductUpdate:
       type: object
       properties:
+        sku:
+          type: string
+          minLength: 1
         name:
           type: string
           minLength: 1
+        slug:
+          type: string
+          minLength: 1
+          description: URL identifier for the product page (/producto/{slug})
         shortDescription:
           type: string
         description:

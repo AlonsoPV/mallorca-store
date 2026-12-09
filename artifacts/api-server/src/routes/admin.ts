@@ -4877,6 +4877,10 @@ router.patch("/admin/products/:id", async (req, res): Promise<void> => {
       res.status(403).json({ error: "Branch access denied" });
       return;
     }
+    if (message.includes("unique") || message.includes("duplicate")) {
+      res.status(409).json({ error: "SKU o slug duplicado" });
+      return;
+    }
     throw error;
   }
 
