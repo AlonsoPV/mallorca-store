@@ -75,6 +75,11 @@ export {
 } from "./gateways/session.ts";
 export { PaymentGatewayError } from "./gateways/types.ts";
 export {
+  decideFinanceSyncWrite,
+  parseSellerReceivableBreakdown,
+  receivablePatchFromBreakdown,
+} from "./gateways/receivable-breakdown.ts";
+export {
   previewPaymentLink,
   ensureActivePaymentLink,
   copyPaymentLink,

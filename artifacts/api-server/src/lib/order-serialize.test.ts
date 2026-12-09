@@ -123,4 +123,56 @@ describe("serializeStorefrontOrderDetails", () => {
     assert.equal(liveOrder.paymentLinkIsSandbox, false);
     assert.equal(liveOrder.paymentEnvironment, "live");
   });
+
+  it("exposes PayPal fee/net only when present and never invents zeros for unpaid/pending fee", () => {
+    const base = {
+      id: "ord-fee-1",
+      orderNumber: "M-FEE-1",
+      guestAccessToken: "tok",
+      status: "confirmed",
+      paymentStatus: "paid",
+      paymentMethod: "PAYPAL",
+      amountPaid: 700,
+      paidAt: new Date("2026-12-09T12:00:00.000Z"),
+      fulfillmentMethod: "pickup" as const,
+      scheduledStart: new Date("2026-12-09T18:00:00.000Z"),
+      scheduledEnd: new Date("2026-12-09T18:30:00.000Z"),
+      customerEmail: "a@b.c",
+      customerName: "Ana",
+      customerPhone: "555",
+      deliveryAddress: null,
+      subtotal: 700,
+      deliveryFee: 0,
+      total: 700,
+      branchId: 1,
+    };
+
+    const pendingFee = serializeAdminOrder(base, [], "Lomas", [], {
+      providerCheckoutId: "CHK",
+      providerPaymentId: "CAP",
+      environment: "live",
+      grossAmount: null,
+      paypalFee: null,
+      netAmount: null,
+    });
+    assert.equal(pendingFee.paymentFeePending, true);
+    assert.equal(pendingFee.paymentPaypalFee, null);
+    assert.equal(pendingFee.paymentNetAvailable, false);
+    assert.equal(pendingFee.paymentNetAmount, null);
+
+    const withFee = serializeAdminOrder(base, [], "Lomas", [], {
+      providerCheckoutId: "CHK",
+      providerPaymentId: "CAP",
+      environment: "live",
+      grossAmount: 700,
+      paypalFee: 28.7,
+      netAmount: 671.3,
+      feeCurrency: "MXN",
+      receivableSource: "admin_sync",
+    });
+    assert.equal(withFee.paymentFeePending, false);
+    assert.equal(withFee.paymentPaypalFee, 28.7);
+    assert.equal(withFee.paymentNetAvailable, true);
+    assert.equal(withFee.paymentNetAmount, 671.3);
+  });
 });

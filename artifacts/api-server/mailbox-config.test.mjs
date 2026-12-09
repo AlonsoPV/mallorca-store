@@ -92,5 +92,45 @@ test("mailbox updates keep Hostinger defaults and require a real address", () =>
     assert.equal(parsed.data.smtpUser, "pedidos@mallorca.mx");
     assert.equal(parsed.data.password, "secreto");
     assert.equal(parsed.data.smtpSecure, true);
+    assert.equal("recipientAddress" in parsed.data, false);
+    assert.equal("notifyGeneralEmail" in parsed.data, false);
+  }
+});
+
+test("catalog keeps env general recipient when branch SMTP is already stored", () => {
+  const catalog = catalogMailboxes(
+    [
+      {
+        role: "branch",
+        address: "sucursal@mallorca.mx",
+        passwordEncrypted: "v1:x",
+        recipientAddress: null,
+      },
+    ],
+    [
+      {
+        role: "branch",
+        address: "sucursal@mallorca.mx",
+        passwordConfigured: true,
+        recipientAddress: "monica.sanabria@pasteleria-mallorca.mx",
+      },
+    ],
+  );
+  const branch = catalog.mailboxes.find((row) => row.role === "branch");
+  assert.equal(branch?.recipientAddress, "monica.sanabria@pasteleria-mallorca.mx");
+});
+
+test("explicit empty recipientAddress is parsed as null without inventing defaults", () => {
+  const parsed = parseMailboxUpdate({
+    address: "sucursal@mallorca.mx",
+    recipientAddress: "",
+    notifyGeneralEmail: true,
+    includeBranchResponsible: true,
+  });
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.data.recipientAddress, null);
+    assert.equal(parsed.data.notifyGeneralEmail, true);
+    assert.equal(parsed.data.includeBranchResponsible, true);
   }
 });

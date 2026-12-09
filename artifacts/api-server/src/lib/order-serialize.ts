@@ -30,6 +30,7 @@ type OrderRow = {
   amountPaid?: number | null;
   paidAt?: Date | null;
   paidByUserId?: string | null;
+  inventoryCommittedAt?: Date | null;
   fulfillmentMethod: "pickup" | "delivery";
   scheduledStart: Date;
   scheduledEnd: Date;
@@ -121,6 +122,13 @@ export function serializeAdminOrder(
     providerCheckoutId?: string | null;
     providerPaymentId?: string | null;
     environment?: string | null;
+    grossAmount?: number | null;
+    paypalFee?: number | null;
+    netAmount?: number | null;
+    feeCurrency?: string | null;
+    receivableSyncedAt?: Date | null;
+    receivableSource?: "settle" | "admin_sync" | null;
+    platformFees?: Array<{ amount: number; currency: string | null }> | null;
   } | null,
 ) {
   const snapshot = order.deliveryAddressSnapshot;
@@ -133,6 +141,9 @@ export function serializeAdminOrder(
         : isLivePayPalUrl(order.paymentLinkUrl)
           ? "live"
           : null;
+  const feePresent = payment?.paypalFee != null && Number.isFinite(Number(payment.paypalFee));
+  const netPresent = payment?.netAmount != null && Number.isFinite(Number(payment.netAmount));
+  const captureCompleted = order.paymentStatus === "paid";
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -151,6 +162,15 @@ export function serializeAdminOrder(
     amountPaid: asNumber(order.amountPaid, 0),
     paidAt: order.paidAt ?? null,
     paidByUserId: order.paidByUserId ?? null,
+    paymentGrossAmount: payment?.grossAmount == null ? null : asNumber(payment.grossAmount),
+    paymentPaypalFee: feePresent ? asNumber(payment!.paypalFee) : null,
+    paymentNetAmount: captureCompleted && netPresent ? asNumber(payment!.netAmount) : null,
+    paymentFeeCurrency: payment?.feeCurrency ?? null,
+    paymentFeePending: captureCompleted ? !feePresent : true,
+    paymentNetAvailable: captureCompleted && netPresent,
+    paymentReceivableSyncedAt: payment?.receivableSyncedAt ?? null,
+    paymentReceivableSource: payment?.receivableSource ?? null,
+    paymentPlatformFees: payment?.platformFees ?? [],
     inventoryCommittedAt: order.inventoryCommittedAt ?? null,
     inventoryReconciliationRequired:
       order.paymentStatus === "paid" && !order.inventoryCommittedAt,
@@ -207,6 +227,15 @@ export function serializeStorefrontOrderDetails(
     availabilityOverride: _availabilityOverride,
     overrideReason: _overrideReason,
     inventoryReconciliationRequired: _inventoryReconciliationRequired,
+    paymentGrossAmount: _paymentGrossAmount,
+    paymentPaypalFee: _paymentPaypalFee,
+    paymentNetAmount: _paymentNetAmount,
+    paymentFeeCurrency: _paymentFeeCurrency,
+    paymentFeePending: _paymentFeePending,
+    paymentNetAvailable: _paymentNetAvailable,
+    paymentReceivableSyncedAt: _paymentReceivableSyncedAt,
+    paymentReceivableSource: _paymentReceivableSource,
+    paymentPlatformFees: _paymentPlatformFees,
     audit: _audit,
     ...publicOrder
   } = full;

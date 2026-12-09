@@ -30,8 +30,19 @@ import {
   type PaymentGateway,
 } from "./types.ts";
 import { PaymentGatewayError } from "./types.ts";
+import { receivablePatchFromBreakdown } from "./receivable-breakdown.ts";
 import { pgCode } from "../../pg-code.ts";
 import type { PaymentEnvironmentMode } from "../credentials-env.ts";
+
+function receivableColumnsFromPayment(
+  payment: GatewayPayment,
+  source: "settle" | "admin_sync",
+  now: Date,
+) {
+  const receivable = payment.receivable;
+  if (!receivable?.raw) return null;
+  return receivablePatchFromBreakdown(receivable, source, now);
+}
 
 const gateways: Record<GatewayCode, PaymentGateway> = {
   MERCADO_PAGO: createMercadoPagoGateway(),
@@ -606,6 +617,10 @@ async function settleFetchedPayment(input: {
           : outcome.action === "mark_refunded"
             ? "refunded"
             : "processing";
+    const receivableCols =
+      outcome.action === "mark_paid"
+        ? receivableColumnsFromPayment(input.payment, "settle", now)
+        : null;
     if (existing) {
       await tx
         .update(orderPaymentsTable)
@@ -617,6 +632,17 @@ async function settleFetchedPayment(input: {
           providerCheckoutId: input.payment.checkoutId || existing.providerCheckoutId,
           paidAt: outcome.action === "mark_paid" ? now : existing.paidAt,
           amount: outcome.action === "mark_paid" ? outcome.amount : existing.amount,
+          ...(receivableCols
+            ? {
+                grossAmount: receivableCols.grossAmount,
+                paypalFee: receivableCols.paypalFee,
+                netAmount: receivableCols.netAmount,
+                feeCurrency: receivableCols.feeCurrency,
+                receivableBreakdown: receivableCols.receivableBreakdown,
+                receivableSyncedAt: receivableCols.receivableSyncedAt,
+                receivableSource: receivableCols.receivableSource,
+              }
+            : {}),
         })
         .where(eq(orderPaymentsTable.id, existing.id));
     } else {
@@ -631,6 +657,17 @@ async function settleFetchedPayment(input: {
         providerPaymentId: input.payment.providerPaymentId,
         providerCheckoutId: input.payment.checkoutId || input.lookupId,
         paidAt: outcome.action === "mark_paid" ? now : null,
+        ...(receivableCols
+          ? {
+              grossAmount: receivableCols.grossAmount,
+              paypalFee: receivableCols.paypalFee,
+              netAmount: receivableCols.netAmount,
+              feeCurrency: receivableCols.feeCurrency,
+              receivableBreakdown: receivableCols.receivableBreakdown,
+              receivableSyncedAt: receivableCols.receivableSyncedAt,
+              receivableSource: receivableCols.receivableSource,
+            }
+          : {}),
       });
     }
     if (input.eventKey) {

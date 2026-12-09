@@ -217,10 +217,14 @@ async function writeMailbox(role: MailboxRole, input: MailboxUpdateInput) {
   const passwordEncrypted = input.password
     ? encryptSecret(input.password)
     : existing?.passwordEncrypted ?? null;
+  // Branch: never replace a saved correo general with blank on SMTP-only saves.
+  const nextRecipient =
+    input.recipientAddress !== undefined ? input.recipientAddress : undefined;
   const recipientAddress =
-    input.recipientAddress !== undefined
-      ? input.recipientAddress
-      : existing?.recipientAddress ?? null;
+    nextRecipient === undefined
+      ? existing?.recipientAddress ?? null
+      : extractEmailAddress(nextRecipient) ||
+        (role === "branch" ? existing?.recipientAddress ?? null : nextRecipient);
   const includeBranchResponsible =
     input.includeBranchResponsible !== undefined
       ? input.includeBranchResponsible
@@ -285,11 +289,14 @@ export function resolveCareersRecipient(
 export function resolveBranchNoticeRecipients(
   rows: StoredMailbox[],
   responsibleEmail: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
 ): string[] {
   const branch = rows.find((item) => item.role === "branch" && item.enabled !== false);
   const includeResponsible = branch?.includeBranchResponsible !== false;
   const notifyGeneral = branch?.notifyGeneralEmail !== false;
-  const general = extractEmailAddress(branch?.recipientAddress);
+  const general =
+    extractEmailAddress(branch?.recipientAddress) ||
+    extractEmailAddress(env.BRANCH_GENERAL_EMAIL);
   const recipients = new Set<string>();
   if (includeResponsible) {
     const responsible = extractEmailAddress(responsibleEmail);

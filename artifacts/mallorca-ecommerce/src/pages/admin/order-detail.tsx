@@ -19,11 +19,14 @@ import {
   ArrowLeft,
   ChevronDown,
   Copy,
+  Eye,
   Loader2,
   Mail,
   MoreHorizontal,
   Phone,
   Printer,
+  RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { pageTitle } from "@/lib/seo";
@@ -114,6 +117,26 @@ type PaymentLinkPreview = {
   }>;
 };
 
+type OrderNotificationEntry = {
+  id: string;
+  source: "order_email" | "payment_link";
+  type: string;
+  typeLabel: string;
+  event: string;
+  createdAt: string;
+  recipient: string | null;
+  subject: string | null;
+  status: string;
+  statusLabel: string;
+  provider: string | null;
+  providerMessageId: string | null;
+  attempts: number | null;
+  error: string | null;
+  canPreview: boolean;
+  canResend: boolean;
+  resendBlockedReason: string | null;
+};
+
 function paymentSectionTitle(order: {
   paymentStatus: string;
   status: string;
@@ -188,10 +211,30 @@ export default function AdminOrderDetail() {
   const [sendLinkConfirm, setSendLinkConfirm] = useState(false);
   const [sendLinkPending, setSendLinkPending] = useState(false);
   const [copyLinkPending, setCopyLinkPending] = useState(false);
+  const [financeSyncPending, setFinanceSyncPending] = useState(false);
+  const [financeDetailsOpen, setFinanceDetailsOpen] = useState(false);
+  const [notifPreviewOpen, setNotifPreviewOpen] = useState(false);
+  const [notifResendOpen, setNotifResendOpen] = useState(false);
+  const [notifPending, setNotifPending] = useState(false);
+  const [selectedNotif, setSelectedNotif] = useState<OrderNotificationEntry | null>(null);
+  const [notifPreviewHtml, setNotifPreviewHtml] = useState<{
+    subject: string;
+    html: string;
+    recipient: string | null;
+  } | null>(null);
 
   const paymentLinkPreview = useQuery({
     queryKey: ["admin-payment-link", id],
     queryFn: () => customFetch<PaymentLinkPreview>(`/api/admin/orders/${id}/payment-link`),
+    enabled: Boolean(id) && Boolean(order),
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: ["admin-order-notifications", id],
+    queryFn: () =>
+      customFetch<{ orderId: string; entries: OrderNotificationEntry[] }>(
+        `/api/admin/orders/${id}/notifications`,
+      ),
     enabled: Boolean(id) && Boolean(order),
   });
 
@@ -223,6 +266,7 @@ export default function AdminOrderDetail() {
     queryClient.invalidateQueries({ queryKey: getGetAdminOrderQueryKey(id) });
     queryClient.invalidateQueries({ queryKey: getListAdminOrdersQueryKey() });
     queryClient.invalidateQueries({ queryKey: ["admin-payment-link", id] });
+    queryClient.invalidateQueries({ queryKey: ["admin-order-notifications", id] });
   };
 
   const openPayDialog = () => {
@@ -921,6 +965,275 @@ export default function AdminOrderDetail() {
                   </div>
                 </Section>
 
+                <Section
+                  title="Resumen del pago"
+                  className="border border-border bg-background px-4 py-4"
+                >
+                  <dl className="space-y-2 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Total del pedido</dt>
+                      <dd className="tabular-nums font-medium">{formatPriceMx(order.total)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Importe capturado</dt>
+                      <dd className="tabular-nums">{formatPriceMx(order.amountPaid ?? 0)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Comisión PayPal</dt>
+                      <dd className="tabular-nums text-right">
+                        {order.paymentStatus !== "paid"
+                          ? "—"
+                          : order.paymentFeePending || order.paymentPaypalFee == null
+                            ? "Pendiente de consultar"
+                            : `−${formatPriceMx(order.paymentPaypalFee)}`}
+                      </dd>
+                    </div>
+                    {(order.paymentPlatformFees?.length ?? 0) > 0 ? (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Otros cargos</dt>
+                        <dd className="tabular-nums text-right">
+                          {order.paymentPlatformFees!
+                            .map((fee) => formatPriceMx(fee.amount))
+                            .join(" · ")}
+                        </dd>
+                      </div>
+                    ) : null}
+                    <div className="flex justify-between gap-3 border-t border-border pt-2">
+                      <dt className="font-semibold">Ingreso neto</dt>
+                      <dd className="text-right font-semibold tabular-nums">
+                        {order.paymentNetAvailable && order.paymentNetAmount != null
+                          ? `${formatPriceMx(order.paymentNetAmount)} ${order.paymentFeeCurrency ?? "MXN"}`
+                          : order.paymentStatus === "paid"
+                            ? "No disponible"
+                            : "—"}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Moneda</dt>
+                      <dd>{order.paymentFeeCurrency ?? "MXN"}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Método</dt>
+                      <dd>
+                        {PAYMENT_METHOD_LABELS[order.paymentMethod ?? ""] ??
+                          order.paymentMethod ??
+                          "—"}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Estado</dt>
+                      <dd>
+                        {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}
+                      </dd>
+                    </div>
+                    {order.paidAt ? (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Fecha captura</dt>
+                        <dd className="text-right text-xs tabular-nums">
+                          {formatOrderDateTime(order.paidAt)}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {order.providerPaymentId ? (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">ID transacción</dt>
+                        <dd className="max-w-[12rem] break-all text-right text-xs">
+                          {order.providerPaymentId}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  {order.paymentEnvironment === "sandbox" ? (
+                    <p className="mt-2 border border-amber-600/30 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                      Ambiente Sandbox — no suma a ingresos productivos.
+                    </p>
+                  ) : null}
+                  {order.paymentStatus === "refunded" ||
+                  order.paymentStatus === "partially_refunded" ? (
+                    <p className="mt-2 border border-border px-3 py-2 text-xs text-muted-foreground">
+                      Reembolso registrado como estado separado. Neto ajustado no disponible sin
+                      detalle de refund en PayPal.
+                    </p>
+                  ) : null}
+                  <Collapsible open={financeDetailsOpen} onOpenChange={setFinanceDetailsOpen}>
+                    <CollapsibleTrigger className="mt-3 flex w-full items-center justify-between text-xs font-medium text-muted-foreground">
+                      Detalle de conciliación
+                      <ChevronDown
+                        className={cn(
+                          "h-3.5 w-3.5 transition-transform",
+                          financeDetailsOpen && "rotate-180",
+                        )}
+                      />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-2 space-y-1 text-xs text-muted-foreground">
+                      <p>Checkout: {order.providerCheckoutId ?? "—"}</p>
+                      <p>
+                        Última sync:{" "}
+                        {order.paymentReceivableSyncedAt
+                          ? formatOrderDateTime(order.paymentReceivableSyncedAt)
+                          : "—"}
+                      </p>
+                      <p>Origen: {order.paymentReceivableSource ?? "—"}</p>
+                      <p>
+                        Gross:{" "}
+                        {order.paymentGrossAmount == null
+                          ? "—"
+                          : formatPriceMx(order.paymentGrossAmount)}
+                      </p>
+                    </CollapsibleContent>
+                  </Collapsible>
+                  {order.paymentMethod === "PAYPAL" || order.providerCheckoutId ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-3 w-full rounded-none"
+                      disabled={financeSyncPending}
+                      onClick={async () => {
+                        try {
+                          setFinanceSyncPending(true);
+                          const result = await customFetch<{
+                            feePending?: boolean;
+                            code?: string;
+                            error?: string;
+                          }>(`/api/admin/orders/${order.id}/paypal-finance-sync`, {
+                            method: "POST",
+                          });
+                          toast({
+                            title: result.feePending
+                              ? "PayPal consultado — comisión pendiente"
+                              : "Datos de PayPal actualizados",
+                          });
+                          refresh();
+                          void refetch();
+                        } catch (error) {
+                          const data = (error as { data?: { code?: string; error?: string; details?: unknown } })
+                            .data;
+                          toast({
+                            title:
+                              data?.code === "AMOUNT_MISMATCH" ||
+                              data?.code === "CAPTURE_ID_MISMATCH" ||
+                              data?.code === "ENVIRONMENT_MISMATCH" ||
+                              data?.code === "CURRENCY_MISMATCH"
+                                ? "Alerta de conciliación"
+                                : "No se pudieron actualizar datos PayPal",
+                            description: sanitizeErrorCopy(
+                              error,
+                              data?.error || "Consulta de solo lectura fallida.",
+                            ),
+                            variant: "destructive",
+                          });
+                        } finally {
+                          setFinanceSyncPending(false);
+                        }
+                      }}
+                    >
+                      {financeSyncPending ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                      )}
+                      Actualizar datos de PayPal
+                    </Button>
+                  ) : null}
+                </Section>
+
+                <Section
+                  title="Correos y notificaciones"
+                  className="border border-border bg-background px-4 py-4"
+                >
+                  {notificationsQuery.isLoading ? (
+                    <p className="text-xs text-muted-foreground">Cargando historial…</p>
+                  ) : (notificationsQuery.data?.entries.length ?? 0) === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Sin correos registrados para este pedido.
+                    </p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {notificationsQuery.data!.entries.map((entry) => (
+                        <li
+                          key={entry.id}
+                          className="border-b border-border/70 pb-3 last:border-b-0 last:pb-0"
+                        >
+                          <div className="flex items-start gap-2">
+                            <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium leading-tight">{entry.typeLabel}</p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {formatOrderDateTime(entry.createdAt)} · {entry.statusLabel}
+                              </p>
+                              <p className="truncate text-xs text-muted-foreground">
+                                {entry.recipient || "Sin destinatario"}
+                              </p>
+                              {entry.error ? (
+                                <p className="mt-1 text-xs text-red-800">{entry.error}</p>
+                              ) : null}
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {entry.canPreview ? (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-none px-2 text-xs"
+                                    onClick={async () => {
+                                      try {
+                                        setSelectedNotif(entry);
+                                        setNotifPending(true);
+                                        const preview = await customFetch<{
+                                          subject: string;
+                                          html: string;
+                                          recipient: string | null;
+                                        }>(
+                                          `/api/admin/orders/${order.id}/notifications/${encodeURIComponent(entry.id)}/preview`,
+                                        );
+                                        setNotifPreviewHtml({
+                                          subject: preview.subject,
+                                          html: preview.html,
+                                          recipient: preview.recipient,
+                                        });
+                                        setNotifPreviewOpen(true);
+                                      } catch (error) {
+                                        toast({
+                                          title: "No se pudo abrir el correo",
+                                          description: sanitizeErrorCopy(error, "Inténtalo de nuevo."),
+                                          variant: "destructive",
+                                        });
+                                      } finally {
+                                        setNotifPending(false);
+                                      }
+                                    }}
+                                  >
+                                    <Eye className="mr-1 h-3.5 w-3.5" />
+                                    Ver
+                                  </Button>
+                                ) : null}
+                                {entry.canResend ? (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-none px-2 text-xs"
+                                    onClick={() => {
+                                      setSelectedNotif(entry);
+                                      setNotifResendOpen(true);
+                                    }}
+                                  >
+                                    <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                                    Reenviar
+                                  </Button>
+                                ) : entry.resendBlockedReason ? (
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {entry.resendBlockedReason}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+
                 <Section title="Resumen" className="border border-border bg-background px-4 py-4">
                   <dl className="space-y-1.5 text-sm">
                     <div className="flex justify-between">
@@ -1030,6 +1343,101 @@ export default function AdminOrderDetail() {
                   <Button className="rounded-none" disabled={updateOrder.isPending} onClick={() => void saveNotes()}>
                     {updateOrder.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Guardar notas
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <Dialog
+              open={notifPreviewOpen}
+              onOpenChange={(open) => {
+                setNotifPreviewOpen(open);
+                if (!open) setNotifPreviewHtml(null);
+              }}
+            >
+              <DialogContent className="rounded-none sm:max-w-lg">
+                <DialogHeader>
+                  <DialogTitle>Ver correo</DialogTitle>
+                  <DialogDescription>
+                    {notifPreviewHtml?.subject || selectedNotif?.typeLabel || "Vista previa"}
+                    {notifPreviewHtml?.recipient
+                      ? ` · ${notifPreviewHtml.recipient}`
+                      : ""}
+                  </DialogDescription>
+                </DialogHeader>
+                {notifPending ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+                  </div>
+                ) : (
+                  <iframe
+                    title="Vista previa del correo"
+                    className="h-[24rem] w-full border border-border bg-white"
+                    sandbox=""
+                    srcDoc={notifPreviewHtml?.html || "<p>Sin contenido</p>"}
+                  />
+                )}
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    className="rounded-none"
+                    onClick={() => setNotifPreviewOpen(false)}
+                  >
+                    Cerrar
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            <Dialog open={notifResendOpen} onOpenChange={setNotifResendOpen}>
+              <DialogContent className="rounded-none sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Reenviar correo</DialogTitle>
+                  <DialogDescription>
+                    {selectedNotif?.typeLabel}. Destinatario:{" "}
+                    {selectedNotif?.recipient || "—"}. Se registrará un nuevo intento sin borrar
+                    el historial.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    className="rounded-none"
+                    onClick={() => setNotifResendOpen(false)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    className="rounded-none"
+                    disabled={notifPending || !selectedNotif}
+                    onClick={async () => {
+                      if (!selectedNotif || !order) return;
+                      try {
+                        setNotifPending(true);
+                        await customFetch(
+                          `/api/admin/orders/${order.id}/notifications/${encodeURIComponent(selectedNotif.id)}/resend`,
+                          {
+                            method: "POST",
+                            body: JSON.stringify({ confirmed: true }),
+                            headers: { "Content-Type": "application/json" },
+                          },
+                        );
+                        toast({ title: "Correo reenviado" });
+                        setNotifResendOpen(false);
+                        refresh();
+                      } catch (error) {
+                        toast({
+                          title: "No se pudo reenviar",
+                          description: sanitizeErrorCopy(error, "Revisa el estado del pedido."),
+                          variant: "destructive",
+                        });
+                      } finally {
+                        setNotifPending(false);
+                      }
+                    }}
+                  >
+                    {notifPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Confirmar reenvío
                   </Button>
                 </DialogFooter>
               </DialogContent>

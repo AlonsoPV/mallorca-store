@@ -175,9 +175,17 @@ export default function AdminMailboxes() {
           password: form.password.trim() || null,
           smtpHost: form.smtpHost.trim() || "smtp.hostinger.com",
           smtpPort: Number(form.smtpPort) || 465,
-          recipientAddress: form.recipientAddress.trim() || null,
-          includeBranchResponsible: form.includeBranchResponsible,
-          notifyGeneralEmail: form.notifyGeneralEmail,
+          // Solo en avisos a sucursal: no mandar campos vacíos al guardar otro flujo
+          // o un SMTP, porque eso borraba el correo general ya guardado.
+          ...(form.role === "branch"
+            ? {
+                ...(form.recipientAddress.trim()
+                  ? { recipientAddress: form.recipientAddress.trim() }
+                  : {}),
+                includeBranchResponsible: form.includeBranchResponsible,
+                notifyGeneralEmail: form.notifyGeneralEmail,
+              }
+            : {}),
         }),
       }),
     onSuccess: (result) => {

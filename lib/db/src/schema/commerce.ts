@@ -582,11 +582,25 @@ export const orderPaymentsTable = pgTable(
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** PayPal seller_receivable_breakdown.gross_amount (never invent). */
+    grossAmount: numeric("gross_amount", { mode: "number" }),
+    /** PayPal seller_receivable_breakdown.paypal_fee. */
+    paypalFee: numeric("paypal_fee", { mode: "number" }),
+    /** PayPal seller_receivable_breakdown.net_amount. */
+    netAmount: numeric("net_amount", { mode: "number" }),
+    feeCurrency: text("fee_currency"),
+    receivableBreakdown: jsonb("receivable_breakdown").$type<Record<string, unknown>>(),
+    receivableSyncedAt: timestamp("receivable_synced_at", { withTimezone: true }),
+    receivableSource: text("receivable_source").$type<"settle" | "admin_sync">(),
   },
   (table) => [
     check(
       "order_payments_environment_check",
       sql`${table.environment} IS NULL OR ${table.environment} IN ('sandbox', 'live')`,
+    ),
+    check(
+      "order_payments_receivable_source_check",
+      sql`${table.receivableSource} IS NULL OR ${table.receivableSource} IN ('settle', 'admin_sync')`,
     ),
   ],
 );

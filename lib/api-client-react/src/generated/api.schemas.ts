@@ -1634,6 +1634,24 @@ export interface Order {
   paidAt?: string | null;
   /** @nullable */
   paidByUserId?: string | null;
+  /** @nullable */
+  paymentGrossAmount?: number | null;
+  /** @nullable */
+  paymentPaypalFee?: number | null;
+  /** @nullable */
+  paymentNetAmount?: number | null;
+  /** @nullable */
+  paymentFeeCurrency?: string | null;
+  paymentFeePending?: boolean;
+  paymentNetAvailable?: boolean;
+  /** @nullable */
+  paymentReceivableSyncedAt?: string | null;
+  /** @nullable */
+  paymentReceivableSource?: 'settle' | 'admin_sync' | null;
+  paymentPlatformFees?: Array<{ amount: number; currency: string | null }>;
+  /** @nullable */
+  inventoryCommittedAt?: string | null;
+  inventoryReconciliationRequired?: boolean;
   fulfillmentMethod: OrderFulfillmentMethod;
   scheduledStart: string;
   scheduledEnd: string;

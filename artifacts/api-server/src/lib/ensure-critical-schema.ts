@@ -54,6 +54,28 @@ END $$`,
       `CREATE INDEX IF NOT EXISTS inventory_commit_jobs_due_idx ON inventory_commit_jobs (status, next_attempt_at)`,
     ],
   },
+  {
+    id: "016_order_payment_receivable",
+    statements: [
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS gross_amount numeric`,
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS paypal_fee numeric`,
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS net_amount numeric`,
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS fee_currency text`,
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS receivable_breakdown jsonb`,
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS receivable_synced_at timestamptz`,
+      `ALTER TABLE order_payments ADD COLUMN IF NOT EXISTS receivable_source text`,
+      `DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'order_payments_receivable_source_check'
+  ) THEN
+    ALTER TABLE order_payments
+      ADD CONSTRAINT order_payments_receivable_source_check
+      CHECK (receivable_source IS NULL OR receivable_source IN ('settle', 'admin_sync'));
+  END IF;
+END $$`,
+    ],
+  },
 ] as const;
 
 let ensurePromise: Promise<void> | null = null;

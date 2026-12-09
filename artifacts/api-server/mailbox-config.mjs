@@ -120,13 +120,14 @@ export function catalogMailboxes(storedRows = [], envSeeds = []) {
       if (!envRow) return row;
       return {
         ...row,
-        // Keep stored routing fields; only fill empty SMTP from env.
+        // Keep stored routing fields; fill empty SMTP or general recipient from env.
         address: row.address || envRow.address,
         displayName: row.displayName || envRow.displayName,
         smtpUser: row.smtpUser || envRow.smtpUser,
         smtpHost: row.smtpHost || envRow.smtpHost,
         smtpPort: row.smtpPort || envRow.smtpPort,
         passwordConfigured: row.passwordConfigured || envRow.passwordConfigured,
+        recipientAddress: row.recipientAddress || envRow.recipientAddress,
         configured: mailboxConfigured(
           row.role,
           row.address || envRow.address,
@@ -166,15 +167,25 @@ export function parseMailboxUpdate(body) {
     body.smtpSecure == null ? smtpPortRaw === DEFAULT_SMTP_PORT : Boolean(body.smtpSecure);
   const password =
     typeof body.password === "string" && body.password.trim() ? body.password.trim() : null;
-  const recipientRaw =
-    body.recipientAddress == null ? "" : String(body.recipientAddress).trim();
-  if (recipientRaw && !extractEmailAddress(recipientRaw)) {
-    return { ok: false, error: "Invalid recipient address" };
+  // Omit routing fields unless the client sent them. An empty string must not wipe a
+  // previously saved correo general when only the SMTP remitente was re-saved.
+  let recipientAddress;
+  if (Object.prototype.hasOwnProperty.call(body, "recipientAddress")) {
+    const recipientRaw =
+      body.recipientAddress == null ? "" : String(body.recipientAddress).trim();
+    if (recipientRaw && !extractEmailAddress(recipientRaw)) {
+      return { ok: false, error: "Invalid recipient address" };
+    }
+    recipientAddress = recipientRaw || null;
   }
-  const includeBranchResponsible =
-    body.includeBranchResponsible == null ? true : Boolean(body.includeBranchResponsible);
-  const notifyGeneralEmail =
-    body.notifyGeneralEmail == null ? true : Boolean(body.notifyGeneralEmail);
+  let includeBranchResponsible;
+  if (Object.prototype.hasOwnProperty.call(body, "includeBranchResponsible")) {
+    includeBranchResponsible = Boolean(body.includeBranchResponsible);
+  }
+  let notifyGeneralEmail;
+  if (Object.prototype.hasOwnProperty.call(body, "notifyGeneralEmail")) {
+    notifyGeneralEmail = Boolean(body.notifyGeneralEmail);
+  }
   return {
     ok: true,
     data: {
@@ -185,9 +196,9 @@ export function parseMailboxUpdate(body) {
       smtpHost,
       smtpPort: smtpPortRaw,
       smtpSecure,
-      recipientAddress: recipientRaw || null,
-      includeBranchResponsible,
-      notifyGeneralEmail,
+      ...(recipientAddress !== undefined ? { recipientAddress } : {}),
+      ...(includeBranchResponsible !== undefined ? { includeBranchResponsible } : {}),
+      ...(notifyGeneralEmail !== undefined ? { notifyGeneralEmail } : {}),
     },
   };
 }

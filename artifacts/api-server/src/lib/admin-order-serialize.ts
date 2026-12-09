@@ -68,18 +68,45 @@ export async function loadAdminOrder(orderId: string) {
       providerCheckoutId: orderPaymentsTable.providerCheckoutId,
       providerPaymentId: orderPaymentsTable.providerPaymentId,
       environment: orderPaymentsTable.environment,
+      grossAmount: orderPaymentsTable.grossAmount,
+      paypalFee: orderPaymentsTable.paypalFee,
+      netAmount: orderPaymentsTable.netAmount,
+      feeCurrency: orderPaymentsTable.feeCurrency,
+      receivableSyncedAt: orderPaymentsTable.receivableSyncedAt,
+      receivableSource: orderPaymentsTable.receivableSource,
+      receivableBreakdown: orderPaymentsTable.receivableBreakdown,
     })
     .from(orderPaymentsTable)
     .where(eq(orderPaymentsTable.orderId, order.id))
     .orderBy(desc(orderPaymentsTable.id))
     .limit(1);
 
+  const platformFees: Array<{ amount: number; currency: string | null }> = [];
+  const rawBreakdown = payment?.receivableBreakdown;
+  if (rawBreakdown && typeof rawBreakdown === "object" && Array.isArray((rawBreakdown as { platform_fees?: unknown }).platform_fees)) {
+    for (const entry of (rawBreakdown as { platform_fees: unknown[] }).platform_fees) {
+      if (!entry || typeof entry !== "object") continue;
+      const amountObj = (entry as { amount?: { value?: unknown; currency_code?: unknown } }).amount;
+      const value = amountObj?.value == null ? null : Number(amountObj.value);
+      if (value == null || !Number.isFinite(value)) continue;
+      platformFees.push({
+        amount: value,
+        currency: typeof amountObj?.currency_code === "string" ? amountObj.currency_code : null,
+      });
+    }
+  }
+
   return serializeAdminOrder(
     order,
     items.map(({ item, imageUrl }) => ({ ...item, imageUrl })),
     branch?.name,
     audit,
-    payment,
+    payment
+      ? {
+          ...payment,
+          platformFees,
+        }
+      : null,
   );
 }
 

@@ -39,6 +39,16 @@ export type GatewayPaymentStatus =
   | "refunded"
   | "unknown";
 
+export type GatewayReceivable = {
+  grossAmount: number | null;
+  paypalFee: number | null;
+  netAmount: number | null;
+  currency: string | null;
+  platformFees: Array<{ amount: number; currency: string | null }>;
+  otherCharges: Array<{ label: string; amount: number; currency: string | null }>;
+  raw: Record<string, unknown> | null;
+};
+
 export type GatewayPayment = {
   provider: GatewayCode;
   checkoutId: string;
@@ -48,6 +58,8 @@ export type GatewayPayment = {
   currency: string | null;
   externalReference: string | null;
   rawStatus: string;
+  /** Present when PayPal returns seller_receivable_breakdown; never invent zeros. */
+  receivable?: GatewayReceivable | null;
 };
 
 export type GatewayWebhookRequest = {

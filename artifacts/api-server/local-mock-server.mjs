@@ -2687,7 +2687,13 @@ const server = http.createServer(async (req, res) => {
             : existing.passwordEncrypted || null,
           recipientAddress:
             parsed.data.recipientAddress !== undefined
-              ? parsed.data.recipientAddress
+              ? (() => {
+                  const next = String(parsed.data.recipientAddress || "").trim();
+                  if (next.includes("@")) return next;
+                  return role === "branch"
+                    ? existing.recipientAddress ?? null
+                    : parsed.data.recipientAddress;
+                })()
               : existing.recipientAddress ?? null,
           includeBranchResponsible:
             parsed.data.includeBranchResponsible !== undefined

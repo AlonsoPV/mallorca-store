@@ -116,6 +116,15 @@ import {
   loadExecutableGatewayCredentials,
 } from "../lib/payments";
 import {
+  PaypalFinanceSyncError,
+  syncPaypalFinanceForOrder,
+} from "../lib/payments/paypal-finance-sync";
+import {
+  listOrderNotifications,
+  previewOrderNotification,
+  resendOrderNotification,
+} from "../lib/order-notifications";
+import {
   assertInventoryReadyForFulfillment,
   needsInventoryCommitRecovery,
 } from "../lib/inventory-commit-recovery";
@@ -1964,6 +1973,103 @@ router.get("/admin/orders/:id/paypal-inspect", async (req, res): Promise<void> =
       },
     });
   } catch (error) {
+    if (sendPaymentLinkError(res, error)) return;
+    throw error;
+  }
+});
+
+/**
+ * Capture-safe finance sync: GET PayPal + persist seller_receivable_breakdown only.
+ * Never captures/refunds/voids. Never changes payment_status from incomplete data.
+ */
+router.post("/admin/orders/:id/paypal-finance-sync", async (req, res): Promise<void> => {
+  const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  try {
+    const user = await getRequestUser(req);
+    const result = await syncPaypalFinanceForOrder({
+      orderId: order.id,
+      actorUserId: user?.id ?? null,
+    });
+    const full = await loadAdminOrder(order.id);
+    res.json({ ...result, order: full });
+  } catch (error) {
+    if (error instanceof PaypalFinanceSyncError) {
+      res.status(error.status).json({
+        error: error.message,
+        code: error.code,
+        details: error.details ?? null,
+      });
+      return;
+    }
+    if (sendPaymentLinkError(res, error)) return;
+    throw error;
+  }
+});
+
+router.get("/admin/orders/:id/notifications", async (req, res): Promise<void> => {
+  const p = CreateAdminOrderPaymentLinkParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid order id" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, p.data.id));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  const entries = await listOrderNotifications(order.id);
+  res.json({ orderId: order.id, entries });
+});
+
+router.get("/admin/orders/:id/notifications/:entryId/preview", async (req, res): Promise<void> => {
+  const orderId = typeof req.params.id === "string" ? req.params.id : "";
+  const entryId = typeof req.params.entryId === "string" ? decodeURIComponent(req.params.entryId) : "";
+  if (!orderId || !entryId) { res.status(400).json({ error: "Invalid params" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  try {
+    const preview = await previewOrderNotification({
+      orderId,
+      entryId,
+      storefrontBase: await paymentLinkStorefrontBase(req),
+    });
+    res.json(preview);
+  } catch (error) {
+    const coded = error as Error & { code?: string; status?: number };
+    if (coded.status) {
+      res.status(coded.status).json({ error: coded.message, code: coded.code ?? "PREVIEW_FAILED" });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.post("/admin/orders/:id/notifications/:entryId/resend", async (req, res): Promise<void> => {
+  const orderId = typeof req.params.id === "string" ? req.params.id : "";
+  const entryId = typeof req.params.entryId === "string" ? decodeURIComponent(req.params.entryId) : "";
+  if (!orderId || !entryId) { res.status(400).json({ error: "Invalid params" }); return; }
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+  if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+  if (!(await canAccessBranch(req, order.branchId))) { res.status(403).json({ error: "Branch access denied" }); return; }
+  const confirmed = Boolean((req.body as { confirmed?: unknown } | undefined)?.confirmed);
+  try {
+    const user = await getRequestUser(req);
+    if (!user?.id) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const result = await resendOrderNotification({
+      orderId,
+      entryId,
+      actorUserId: user.id,
+      storefrontBase: await paymentLinkStorefrontBase(req),
+      confirmed,
+    });
+    const entries = await listOrderNotifications(orderId);
+    res.json({ ...result, entries });
+  } catch (error) {
+    const coded = error as Error & { code?: string; status?: number };
+    if (coded.status) {
+      res.status(coded.status).json({ error: coded.message, code: coded.code ?? "RESEND_FAILED" });
+      return;
+    }
     if (sendPaymentLinkError(res, error)) return;
     throw error;
   }

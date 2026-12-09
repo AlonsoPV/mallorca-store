@@ -35,6 +35,7 @@ import {
   type GatewayWebhookEvent,
   type PaymentGateway,
 } from "./types.ts";
+import { parseSellerReceivableBreakdown } from "./receivable-breakdown.ts";
 import {
   assertSandboxSafeRedirect,
   isLivePayPalHost,
@@ -100,6 +101,7 @@ function paymentFromOrder(payload: Record<string, unknown>): GatewayPayment {
   const amount = asRecord(capture?.amount) ?? asRecord(unit?.amount);
   const rawStatus = asString(capture?.status) ?? asString(payload.status) ?? "unknown";
   const status = capture ? mapCaptureStatus(rawStatus) : mapOrderStatus(rawStatus);
+  const receivable = capture ? parseSellerReceivableBreakdown(capture) : parseSellerReceivableBreakdown(null);
   return {
     provider: "PAYPAL",
     checkoutId: asString(payload.id) ?? "",
@@ -109,6 +111,7 @@ function paymentFromOrder(payload: Record<string, unknown>): GatewayPayment {
     currency: asString(amount?.currency_code)?.toUpperCase() ?? null,
     externalReference: asString(capture?.custom_id) ?? asString(unit?.custom_id) ?? asString(unit?.reference_id),
     rawStatus,
+    receivable: receivable.raw ? receivable : null,
   };
 }
 
@@ -209,6 +212,7 @@ function paymentFromCapture(payload: Record<string, unknown>): GatewayPayment {
   const amount = asRecord(payload.amount);
   const related = asRecord(asRecord(payload.supplementary_data)?.related_ids);
   const rawStatus = asString(payload.status) ?? "unknown";
+  const receivable = parseSellerReceivableBreakdown(payload);
   return {
     provider: "PAYPAL",
     checkoutId: asString(related?.order_id) ?? asString(payload.id) ?? "",
@@ -218,6 +222,7 @@ function paymentFromCapture(payload: Record<string, unknown>): GatewayPayment {
     currency: asString(amount?.currency_code)?.toUpperCase() ?? null,
     externalReference: asString(payload.custom_id),
     rawStatus,
+    receivable: receivable.raw ? receivable : null,
   };
 }
 
@@ -255,6 +260,11 @@ export type PayPalInspectCapture = {
   status: string | null;
   amount: number | null;
   currency: string | null;
+  grossAmount: number | null;
+  paypalFee: number | null;
+  netAmount: number | null;
+  feeCurrency: string | null;
+  feePending: boolean;
 };
 
 export type PayPalInspectResult = {
@@ -303,11 +313,17 @@ export async function inspectPayPalCheckout(
     .filter((entry): entry is Record<string, unknown> => Boolean(entry))
     .map((entry) => {
       const amount = asRecord(entry.amount);
+      const receivable = parseSellerReceivableBreakdown(entry);
       return {
         id: asString(entry.id),
         status: asString(entry.status),
         amount: asNumber(amount?.value),
         currency: asString(amount?.currency_code)?.toUpperCase() ?? null,
+        grossAmount: receivable.grossAmount,
+        paypalFee: receivable.paypalFee,
+        netAmount: receivable.netAmount,
+        feeCurrency: receivable.currency,
+        feePending: !receivable.raw || receivable.paypalFee == null,
       };
     });
   return {
